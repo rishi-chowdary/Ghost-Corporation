@@ -84,18 +84,149 @@ export default function Home() {
   const [whitelistError, setWhitelistError] = useState("");
   const [whitelistSuccess, setWhitelistSuccess] = useState("");
 
-  // Load configs on mount
+  // Authentication states
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [adminExists, setAdminExists] = useState<boolean>(true);
+  const [authUsername, setAuthUsername] = useState<string>("");
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Auth form states
+  const [usernameInput, setUsernameInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authSuccess, setAuthSuccess] = useState("");
+  const [authFormSubmitting, setAuthFormSubmitting] = useState(false);
+
   useEffect(() => {
-    fetchFeeds();
-    fetchVerification();
-    fetchGuildInfo();
-    fetchWhitelists();
+    checkAuth();
   }, []);
+
+  const checkAuth = async () => {
+    setAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/me");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.authenticated) {
+          setIsAuthenticated(true);
+          setAuthUsername(data.username);
+          // Run API fetches once authenticated
+          fetchFeeds();
+          fetchVerification();
+          fetchGuildInfo();
+          fetchWhitelists();
+        } else {
+          setIsAuthenticated(false);
+          await checkAdminExists();
+        }
+      } else {
+        setIsAuthenticated(false);
+        await checkAdminExists();
+      }
+    } catch (err) {
+      setIsAuthenticated(false);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const checkAdminExists = async () => {
+    try {
+      const checkRes = await fetch("/api/auth/check");
+      const checkData = await checkRes.json();
+      setAdminExists(checkData.exists);
+    } catch (err) {
+      console.error("Failed to check if admin exists:", err);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthSuccess("");
+    setAuthFormSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: usernameInput, password: passwordInput }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAuthSuccess("Access granted. Initializing system...");
+        setUsernameInput("");
+        setPasswordInput("");
+        setTimeout(() => {
+          setIsAuthenticated(true);
+          setAuthUsername(data.username);
+          fetchFeeds();
+          fetchVerification();
+          fetchGuildInfo();
+          fetchWhitelists();
+        }, 1000);
+      } else {
+        setAuthError(data.error || "Authentication failed. Access denied.");
+      }
+    } catch (err) {
+      setAuthError("Interface connection timeout.");
+    } finally {
+      setAuthFormSubmitting(false);
+    }
+  };
+
+  const handleRegisterAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthSuccess("");
+    setAuthFormSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: usernameInput, password: passwordInput }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAuthSuccess("Administrator account created successfully!");
+        setUsernameInput("");
+        setPasswordInput("");
+        setTimeout(() => {
+          setIsAuthenticated(true);
+          setAuthUsername(data.username);
+          fetchFeeds();
+          fetchVerification();
+          fetchGuildInfo();
+          fetchWhitelists();
+        }, 1000);
+      } else {
+        setAuthError(data.error || "Failed to create administrator account.");
+      }
+    } catch (err) {
+      setAuthError("Interface connection timeout.");
+    } finally {
+      setAuthFormSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setIsAuthenticated(false);
+      setAuthUsername("");
+      await checkAdminExists();
+    } catch (err) {
+      alert("Failed to terminate session safely.");
+    }
+  };
 
   const fetchGuildInfo = async () => {
     setIsLoadingGuildInfo(true);
     try {
       const res = await fetch(`/api/discord/guild-info?guildId=${MOCK_GUILD_ID}`);
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
       const data = await res.json();
       if (res.ok) {
         setGuildChannels(data.channels || []);
@@ -112,6 +243,10 @@ export default function Home() {
     setIsLoadingFeeds(true);
     try {
       const res = await fetch(`/api/youtube?guildId=${MOCK_GUILD_ID}`);
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
       const data = await res.json();
       if (data.feeds) {
         setFeeds(data.feeds);
@@ -126,6 +261,10 @@ export default function Home() {
   const fetchVerification = async () => {
     try {
       const res = await fetch(`/api/verification?guildId=${MOCK_GUILD_ID}`);
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
       const data = await res.json();
       if (data.config) {
         setVerifyEnabled(data.config.enabled);
@@ -144,6 +283,10 @@ export default function Home() {
     setIsLoadingWhitelist(true);
     try {
       const res = await fetch(`/api/whitelist?guildId=${MOCK_GUILD_ID}`);
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
       const data = await res.json();
       if (res.ok) {
         setGeneralWhitelist(data.general || []);
@@ -342,37 +485,130 @@ export default function Home() {
       <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-radial-gradient from-red-600/10 to-transparent blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-radial-gradient from-blue-600/10 to-transparent blur-[120px] pointer-events-none" />
 
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050508]/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
-              <Shield className="h-5 w-5 text-red-500" />
-              <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 animate-ping" />
+      {isAuthenticated === null ? (
+        <div className="flex min-h-screen flex-col items-center justify-center relative z-10 px-6">
+          <div className="glass-card max-w-md w-full p-8 border border-zinc-800/80 rounded-2xl flex flex-col items-center gap-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] text-center">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-xl bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+              <Shield className="h-8 w-8 text-red-500 animate-pulse" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-lg font-black tracking-wider text-white">
-                GHOST <span className="text-red-500">CORP</span>
-              </span>
-              <span className="text-[10px] tracking-widest text-zinc-500 uppercase">
-                Operating System
-              </span>
+            <div className="space-y-2">
+              <h3 className="text-xl font-bold text-white tracking-wide">CONNECTING TO GHOST NETWORK</h3>
+              <p className="text-xs text-zinc-500 tracking-widest uppercase animate-pulse">Authorizing secure node handshake...</p>
             </div>
           </div>
-
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
-            <a href="#features" className="transition-colors hover:text-white">Features</a>
-            <a href="#simulator" className="transition-colors hover:text-white">Security Lab</a>
-            <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>
-            <a href="#pricing" className="transition-colors hover:text-white">Enterprise</a>
-          </nav>
-
-          <button className="relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:bg-red-700 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)]">
-            <Bot className="h-4 w-4" />
-            <span>Control Center</span>
-          </button>
         </div>
-      </header>
+      ) : !isAuthenticated ? (
+        <div className="flex min-h-screen flex-col items-center justify-center relative z-10 px-6">
+          <div className="glass-card max-w-md w-full p-8 border border-zinc-800/85 rounded-2xl space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="relative flex h-14 w-14 items-center justify-center rounded-xl bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.15)]">
+                <Lock className="h-6 w-6 text-red-500" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-2xl font-black tracking-wider text-white">
+                  GHOST <span className="text-red-500">SHIELD</span>
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  {adminExists 
+                    ? "Enter administrative credentials to authorize access" 
+                    : "Create master administrator credentials to initialize dashboard"}
+                </p>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                ⚠️ {authError}
+              </div>
+            )}
+
+            {authSuccess && (
+              <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                ✓ {authSuccess}
+              </div>
+            )}
+
+            <form onSubmit={adminExists ? handleLogin : handleRegisterAdmin} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Username</label>
+                <input
+                  type="text"
+                  placeholder="e.g. administrator"
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  required
+                  disabled={authFormSubmitting}
+                  className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-750 focus:outline-none focus:border-red-500/50 transition-colors"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Password</label>
+                <input
+                  type="password"
+                  placeholder="••••••••••••"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  required
+                  disabled={authFormSubmitting}
+                  className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-750 focus:outline-none focus:border-red-500/50 transition-colors"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authFormSubmitting}
+                className="w-full relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:bg-red-700 disabled:opacity-50 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] cursor-pointer"
+              >
+                {authFormSubmitting ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span>{adminExists ? "Authorize Access" : "Initialize Master Account"}</span>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Navigation Header */}
+          <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050508]/80 backdrop-blur-md">
+            <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+                  <Shield className="h-5 w-5 text-red-500" />
+                  <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 animate-ping" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-lg font-black tracking-wider text-white">
+                    GHOST <span className="text-red-500">CORP</span>
+                  </span>
+                  <span className="text-[10px] tracking-widest text-zinc-500 uppercase">
+                    Operating System
+                  </span>
+                </div>
+              </div>
+
+              <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
+                <a href="#features" className="transition-colors hover:text-white">Features</a>
+                <a href="#simulator" className="transition-colors hover:text-white">Security Lab</a>
+                <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>
+                <a href="#pricing" className="transition-colors hover:text-white">Enterprise</a>
+              </nav>
+
+              <div className="flex items-center gap-4">
+                <span className="hidden sm:inline-block text-xs font-mono text-zinc-500">
+                  SECURE NODE: <span className="text-emerald-400">{authUsername}</span>
+                </span>
+                <button
+                  onClick={handleLogout}
+                  className="relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 px-4 py-2 text-xs font-bold text-white transition-all duration-300 cursor-pointer"
+                >
+                  <span>Terminate Session</span>
+                </button>
+              </div>
+            </div>
+          </header>
 
       {/* Main Container */}
       <main className="relative z-10 mx-auto max-w-7xl px-6">
@@ -1167,6 +1403,8 @@ export default function Home() {
           </div>
         </div>
       </footer>
+        </>
+      )}
     </div>
   );
 }

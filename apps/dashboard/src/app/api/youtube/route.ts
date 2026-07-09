@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDatabase, Guild } from "@ghost-corp/database";
+import { getSession } from "@/lib/auth";
 
 // Fallback Mongo URI if env is missing (for local dev robustness)
 const MONGO_URI =
@@ -85,6 +86,11 @@ async function fetchChannelName(channelId: string): Promise<string> {
  */
 export async function GET(req: NextRequest) {
   try {
+    const session = getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await ensureDatabase();
     
     const { searchParams } = new URL(req.url);
@@ -108,6 +114,11 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    const session = getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await ensureDatabase();
     
     const body = await req.json();

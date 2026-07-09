@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDatabase, Guild } from "@ghost-corp/database";
+import { getSession } from "@/lib/auth";
 
 const MONGO_URI =
   process.env.MONGO_URI ||
@@ -14,6 +15,11 @@ async function ensureDatabase() {
  */
 export async function GET(req: NextRequest) {
   try {
+    const session = getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await ensureDatabase();
 
     const { searchParams } = new URL(req.url);
@@ -44,6 +50,11 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    const session = getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await ensureDatabase();
 
     const body = await req.json();
