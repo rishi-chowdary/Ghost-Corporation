@@ -86,7 +86,7 @@ export default function Home() {
 
   // Authentication states
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [adminExists, setAdminExists] = useState<boolean>(true);
+  const [adminExists, setAdminExists] = useState<boolean | null>(null); // null = still checking
   const [authUsername, setAuthUsername] = useState<string>("");
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -509,64 +509,75 @@ export default function Home() {
                   GHOST <span className="text-red-500">SHIELD</span>
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  {adminExists 
-                    ? "Enter administrative credentials to authorize access" 
+                  {adminExists === null
+                    ? "Establishing secure connection..."
+                    : adminExists
+                    ? "Enter administrative credentials to authorize access"
                     : "Create master administrator credentials to initialize dashboard"}
                 </p>
               </div>
             </div>
 
-            {authError && (
-              <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
-                ⚠️ {authError}
+            {/* While we're still checking if admin exists, show a spinner */}
+            {adminExists === null ? (
+              <div className="flex justify-center py-4">
+                <RefreshCw className="h-6 w-6 text-red-500 animate-spin" />
               </div>
-            )}
-
-            {authSuccess && (
-              <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-                ✓ {authSuccess}
-              </div>
-            )}
-
-            <form onSubmit={adminExists ? handleLogin : handleRegisterAdmin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Username</label>
-                <input
-                  type="text"
-                  placeholder="e.g. administrator"
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  required
-                  disabled={authFormSubmitting}
-                  className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-750 focus:outline-none focus:border-red-500/50 transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Password</label>
-                <input
-                  type="password"
-                  placeholder="••••••••••••"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  required
-                  disabled={authFormSubmitting}
-                  className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-750 focus:outline-none focus:border-red-500/50 transition-colors"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={authFormSubmitting}
-                className="w-full relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:bg-red-700 disabled:opacity-50 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] cursor-pointer"
-              >
-                {authFormSubmitting ? (
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                ) : (
-                  <span>{adminExists ? "Authorize Access" : "Initialize Master Account"}</span>
+            ) : (
+              <>
+                {authError && (
+                  <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {authError}
+                  </div>
                 )}
-              </button>
-            </form>
+
+                {authSuccess && (
+                  <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {authSuccess}
+                  </div>
+                )}
+
+                <form onSubmit={adminExists ? handleLogin : handleRegisterAdmin} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Username</label>
+                    <input
+                      type="text"
+                      placeholder={adminExists ? "Your admin username" : "Choose a username"}
+                      value={usernameInput}
+                      onChange={(e) => setUsernameInput(e.target.value)}
+                      required
+                      disabled={authFormSubmitting}
+                      className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50 transition-colors"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Password</label>
+                    <input
+                      type="password"
+                      placeholder="••••••••••••"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      required
+                      disabled={authFormSubmitting}
+                      className="w-full bg-[#07070a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50 transition-colors"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={authFormSubmitting}
+                    className="w-full relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:bg-red-700 disabled:opacity-50 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] cursor-pointer"
+                  >
+                    {authFormSubmitting ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <span>{adminExists ? "Authorize Access" : "Initialize Master Account"}</span>
+                    )}
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       ) : (
