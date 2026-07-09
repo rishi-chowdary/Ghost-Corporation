@@ -42,6 +42,7 @@ export interface IGuild extends Document {
   whitelistedUsers: string[];
   whitelistedLinkUsers?: string[];
   whitelistedExeUsers?: string[];
+  commandWhitelistedUsers?: string[];
   lockdownActive: boolean;
   securityLevel: "LOW" | "MEDIUM" | "HIGH" | "MILITARY";
   logsChannelId?: string;
@@ -123,6 +124,7 @@ const GuildSchema = new Schema<IGuild>(
     whitelistedUsers: { type: [String], default: [] },
     whitelistedLinkUsers: { type: [String], default: [] },
     whitelistedExeUsers: { type: [String], default: [] },
+    commandWhitelistedUsers: { type: [String], default: [] },
     lockdownActive: { type: Boolean, required: true, default: false },
     securityLevel: {
       type: String,

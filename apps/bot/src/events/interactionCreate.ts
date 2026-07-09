@@ -97,6 +97,27 @@ export async function handleInteraction(interaction: Interaction) {
       },
       `Executing command /${interaction.commandName}`
     );
+
+    // ── Command Access Whitelist ──────────────────────────────────────────
+    // If the guild has a command whitelist configured, only those users may
+    // run slash commands. When the list is empty, everyone can use commands.
+    if (interaction.guildId) {
+      const dbGuild = await Guild.findOne({ guildId: interaction.guildId }).lean();
+      const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
+      if (commandWhitelist.length > 0 && !commandWhitelist.includes(interaction.user.id)) {
+        const msg =
+          "🚫 **Access Denied** — You are not authorised to use bot commands in this server.\n" +
+          "Contact a server administrator to request access.";
+        if (interaction.replied || interaction.deferred) {
+          await interaction.followUp({ content: msg, ephemeral: true });
+        } else {
+          await interaction.reply({ content: msg, ephemeral: true });
+        }
+        return;
+      }
+    }
+    // ─────────────────────────────────────────────────────────────────────
+
     await command.execute(interaction);
   } catch (error) {
     logger.error(

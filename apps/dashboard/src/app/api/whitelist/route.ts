@@ -69,21 +69,24 @@ export async function GET(req: NextRequest) {
     const generalList = dbGuild.whitelistedUsers || [];
     const linkList = dbGuild.whitelistedLinkUsers || [];
     const exeList = dbGuild.whitelistedExeUsers || [];
+    const commandList = (dbGuild as any).commandWhitelistedUsers || [];
 
     // Resolve user IDs to friendly Discord profiles
     const resolveList = (list: string[]) =>
       Promise.all(list.map((id) => fetchDiscordUser(id, token)));
 
-    const [resolvedGeneral, resolvedLink, resolvedExe] = await Promise.all([
+    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand] = await Promise.all([
       resolveList(generalList),
       resolveList(linkList),
       resolveList(exeList),
+      resolveList(commandList),
     ]);
 
     return NextResponse.json({
       general: resolvedGeneral,
       link: resolvedLink,
       exe: resolvedExe,
+      command: resolvedCommand,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
@@ -122,6 +125,7 @@ export async function POST(req: NextRequest) {
     let field = "whitelistedUsers";
     if (listType === "link") field = "whitelistedLinkUsers";
     if (listType === "exe") field = "whitelistedExeUsers";
+    if (listType === "command") field = "commandWhitelistedUsers";
 
     const currentList = (dbGuild as any)[field] || [];
 
@@ -141,20 +145,23 @@ export async function POST(req: NextRequest) {
     const generalList = dbGuild.whitelistedUsers || [];
     const linkList = dbGuild.whitelistedLinkUsers || [];
     const exeList = dbGuild.whitelistedExeUsers || [];
+    const commandList = (dbGuild as any).commandWhitelistedUsers || [];
 
     const resolveList = (list: string[]) =>
       Promise.all(list.map((id) => fetchDiscordUser(id, token)));
 
-    const [resolvedGeneral, resolvedLink, resolvedExe] = await Promise.all([
+    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand] = await Promise.all([
       resolveList(generalList),
       resolveList(linkList),
       resolveList(exeList),
+      resolveList(commandList),
     ]);
 
     return NextResponse.json({
       general: resolvedGeneral,
       link: resolvedLink,
       exe: resolvedExe,
+      command: resolvedCommand,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });

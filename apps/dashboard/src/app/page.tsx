@@ -77,10 +77,12 @@ export default function Home() {
   const [generalWhitelist, setGeneralWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [exeWhitelist, setExeWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  const [commandWhitelist, setCommandWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [isLoadingWhitelist, setIsLoadingWhitelist] = useState(true);
   const [generalInput, setGeneralInput] = useState("");
   const [linkInput, setLinkInput] = useState("");
   const [exeInput, setExeInput] = useState("");
+  const [commandInput, setCommandInput] = useState("");
   const [whitelistError, setWhitelistError] = useState("");
   const [whitelistSuccess, setWhitelistSuccess] = useState("");
 
@@ -292,6 +294,7 @@ export default function Home() {
         setGeneralWhitelist(data.general || []);
         setLinkWhitelist(data.link || []);
         setExeWhitelist(data.exe || []);
+        setCommandWhitelist(data.command || []);
       }
     } catch (err) {
       console.error("Failed to fetch whitelists:", err);
@@ -300,7 +303,7 @@ export default function Home() {
     }
   };
 
-  const handleModifyWhitelist = async (action: "add" | "delete", listType: "general" | "link" | "exe", userId: string) => {
+  const handleModifyWhitelist = async (action: "add" | "delete", listType: "general" | "link" | "exe" | "command", userId: string) => {
     setWhitelistError("");
     setWhitelistSuccess("");
     if (action === "add" && !userId) {
@@ -323,10 +326,12 @@ export default function Home() {
         setGeneralWhitelist(data.general || []);
         setLinkWhitelist(data.link || []);
         setExeWhitelist(data.exe || []);
+        setCommandWhitelist(data.command || []);
         setWhitelistSuccess(`Successfully ${action === "add" ? "added user to" : "removed user from"} whitelist!`);
         if (listType === "general") setGeneralInput("");
         if (listType === "link") setLinkInput("");
         if (listType === "exe") setExeInput("");
+        if (listType === "command") setCommandInput("");
       } else {
         setWhitelistError(data.error || "Failed to update whitelist.");
       }
@@ -1158,7 +1163,236 @@ export default function Home() {
                   </div>
                 )}
 
+                {/* ── Command Access Whitelist (FEATURED) ─────────────────────── */}
+                <div className="p-5 rounded-xl border border-amber-500/25 bg-amber-500/5 space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Terminal className="h-4 w-4 text-amber-400" />
+                        <span>Command Access Whitelist</span>
+                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase tracking-wider">Active Control</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">
+                        Only users listed here can execute <strong className="text-white">any</strong> slash command with the bot.
+                        When this list is <strong className="text-amber-400">empty</strong>, all server members can use commands.
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="text-2xl font-black text-amber-400">{commandWhitelist.length}</span>
+                      <p className="text-[9px] text-zinc-500 uppercase tracking-widest">Authorized</p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Paste Discord User ID..."
+                      value={commandInput}
+                      onChange={(e) => setCommandInput(e.target.value)}
+                      className="flex-1 bg-black/40 border border-amber-500/20 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleModifyWhitelist("add", "command", commandInput)}
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all shadow-lg shadow-amber-600/20"
+                    >
+                      Authorize
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                    {commandWhitelist.length === 0 ? (
+                      <p className="text-[10px] text-zinc-500 italic py-2">
+                        ⚠️ List is empty — all server members can currently use bot commands.
+                      </p>
+                    ) : (
+                      commandWhitelist.map((user) => (
+                        <div key={user.id} className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/15 gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img src={user.avatar} alt="Avatar" className="h-7 w-7 rounded-full border border-amber-500/30 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                              <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleModifyWhitelist("delete", "command", user.id)}
+                            className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+                {/* ──────────────────────────────────────────────────────────── */}
+
                 <div className="grid gap-6 md:grid-cols-3">
+                  
+                  {/* General Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Shield className="h-4 w-4 text-red-500" />
+                        <span>Shield General Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Bypasses standard raid, spam limits, and media blocks.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={generalInput}
+                        onChange={(e) => setGeneralInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "general", generalInput)}
+                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {generalWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        generalWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "general", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Link Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <UserCheck className="h-4 w-4 text-blue-500" />
+                        <span>Link & Invite Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Allowed to send website links and invite codes.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={linkInput}
+                        onChange={(e) => setLinkInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "link", linkInput)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {linkWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        linkWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "link", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Executable Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Lock className="h-4 w-4 text-emerald-500" />
+                        <span>Executable & APK Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Allowed to upload `.exe` and `.apk` files.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={exeInput}
+                        onChange={(e) => setExeInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "exe", exeInput)}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {exeWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        exeWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "exe", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            )}
                   
                   {/* General Whitelist */}
                   <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
