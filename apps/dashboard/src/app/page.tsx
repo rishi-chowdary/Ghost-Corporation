@@ -1,0 +1,1172 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Shield,
+  Hammer,
+  Ticket,
+  UserCheck,
+  ScrollText,
+  Bot,
+  Terminal,
+  Activity,
+  Zap,
+  Users,
+  Lock,
+  ChevronRight,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Plus,
+  Volume2,
+} from "lucide-react";
+
+// Default guild ID used for preview configuration
+const MOCK_GUILD_ID = "1524643033029677116";
+
+const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className="h-4 w-4"
+    {...props}
+  >
+    <path d="M23.498 6.163c-.272-1.022-1.074-1.826-2.099-2.098C19.539 3.545 12 3.545 12 3.545s-7.54 0-9.399.52c-1.025.272-1.827 1.076-2.1 2.098C0 8.021 0 12 0 12s0 3.979.501 5.837c.273 1.022 1.075 1.826 2.1 2.098 1.86.52 9.399.52 9.399.52s7.54 0 9.399-.52c1.025-.272 1.827-1.076 2.1-2.098C24 15.979 24 12 24 12s0-3.979-.502-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+  </svg>
+);
+
+export default function Home() {
+  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists">("shield");
+  const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
+  const [simSteps, setSimSteps] = useState<string[]>([]);
+  const [threatScore, setThreatScore] = useState<number>(0);
+
+  // Guild Channels & Roles lists fetched from Discord API
+  const [guildChannels, setGuildChannels] = useState<{ id: string; name: string }[]>([]);
+  const [guildRoles, setGuildRoles] = useState<{ id: string; name: string }[]>([]);
+  const [isLoadingGuildInfo, setIsLoadingGuildInfo] = useState(false);
+
+  // YouTube Config Tab States
+  const [feeds, setFeeds] = useState<any[]>([]);
+  const [isLoadingFeeds, setIsLoadingFeeds] = useState(true);
+  const [urlInput, setUrlInput] = useState("");
+  const [channelInput, setChannelInput] = useState("");
+  const [customTitleInput, setCustomTitleInput] = useState("🎬 NEW VIDEO: {video_title}");
+  const [customMsgInput, setCustomMsgInput] = useState("🔔 **{channel_name}** just posted a new video!");
+  const [pingRoleInput, setPingRoleInput] = useState("@everyone");
+  const [friendlyNameInput, setFriendlyNameInput] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [submitSuccess, setSubmitSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Verification Gate Config States
+  const [verifyEnabled, setVerifyEnabled] = useState(false);
+  const [verifyChannelId, setVerifyChannelId] = useState("");
+  const [verifyRoleId, setVerifyRoleId] = useState("");
+  const [verifyTitle, setVerifyTitle] = useState("Server Verification Required");
+  const [verifyDescription, setVerifyDescription] = useState("Click the button below to verify your account and gain access to the server.");
+  const [verifyButtonLabel, setVerifyButtonLabel] = useState("Verify");
+  const [verifyError, setVerifyError] = useState("");
+  const [verifySuccess, setVerifySuccess] = useState("");
+  const [isVerifyingSubmit, setIsVerifyingSubmit] = useState(false);
+
+  // Whitelists Tab States
+  const [generalWhitelist, setGeneralWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  const [exeWhitelist, setExeWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  const [isLoadingWhitelist, setIsLoadingWhitelist] = useState(true);
+  const [generalInput, setGeneralInput] = useState("");
+  const [linkInput, setLinkInput] = useState("");
+  const [exeInput, setExeInput] = useState("");
+  const [whitelistError, setWhitelistError] = useState("");
+  const [whitelistSuccess, setWhitelistSuccess] = useState("");
+
+  // Load configs on mount
+  useEffect(() => {
+    fetchFeeds();
+    fetchVerification();
+    fetchGuildInfo();
+    fetchWhitelists();
+  }, []);
+
+  const fetchGuildInfo = async () => {
+    setIsLoadingGuildInfo(true);
+    try {
+      const res = await fetch(`/api/discord/guild-info?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (res.ok) {
+        setGuildChannels(data.channels || []);
+        setGuildRoles(data.roles || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch guild channels/roles:", err);
+    } finally {
+      setIsLoadingGuildInfo(false);
+    }
+  };
+
+  const fetchFeeds = async () => {
+    setIsLoadingFeeds(true);
+    try {
+      const res = await fetch(`/api/youtube?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (data.feeds) {
+        setFeeds(data.feeds);
+      }
+    } catch (err) {
+      console.error("Failed to fetch feeds:", err);
+    } finally {
+      setIsLoadingFeeds(false);
+    }
+  };
+
+  const fetchVerification = async () => {
+    try {
+      const res = await fetch(`/api/verification?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (data.config) {
+        setVerifyEnabled(data.config.enabled);
+        setVerifyChannelId(data.config.channelId);
+        setVerifyRoleId(data.config.roleId);
+        setVerifyTitle(data.config.title);
+        setVerifyDescription(data.config.description);
+        setVerifyButtonLabel(data.config.buttonLabel);
+      }
+    } catch (err) {
+      console.error("Failed to fetch verification config:", err);
+    }
+  };
+
+  const fetchWhitelists = async () => {
+    setIsLoadingWhitelist(true);
+    try {
+      const res = await fetch(`/api/whitelist?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (res.ok) {
+        setGeneralWhitelist(data.general || []);
+        setLinkWhitelist(data.link || []);
+        setExeWhitelist(data.exe || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch whitelists:", err);
+    } finally {
+      setIsLoadingWhitelist(false);
+    }
+  };
+
+  const handleModifyWhitelist = async (action: "add" | "delete", listType: "general" | "link" | "exe", userId: string) => {
+    setWhitelistError("");
+    setWhitelistSuccess("");
+    if (action === "add" && !userId) {
+      setWhitelistError("Please enter a valid user ID.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/whitelist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          action,
+          listType,
+          userId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setGeneralWhitelist(data.general || []);
+        setLinkWhitelist(data.link || []);
+        setExeWhitelist(data.exe || []);
+        setWhitelistSuccess(`Successfully ${action === "add" ? "added user to" : "removed user from"} whitelist!`);
+        if (listType === "general") setGeneralInput("");
+        if (listType === "link") setLinkInput("");
+        if (listType === "exe") setExeInput("");
+      } else {
+        setWhitelistError(data.error || "Failed to update whitelist.");
+      }
+    } catch (err) {
+      setWhitelistError("Network error occurred.");
+    }
+  };
+
+  const handleAddFeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError("");
+    setSubmitSuccess("");
+    setIsSubmitting(true);
+
+    if (!urlInput || !channelInput) {
+      setSubmitError("Please fill in both the YouTube link and select a Discord channel.");
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          guildId: MOCK_GUILD_ID,
+          channelLinkOrId: urlInput,
+          discordChannelId: channelInput,
+          friendlyName: friendlyNameInput,
+          customTitle: customTitleInput,
+          customMessage: customMsgInput,
+          pingRole: pingRoleInput,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setSubmitSuccess("Successfully linked YouTube channel!");
+        setUrlInput("");
+        setFriendlyNameInput("");
+        setFeeds(data.feeds);
+      } else {
+        setSubmitError(data.error || "Failed to add feed.");
+      }
+    } catch (err) {
+      setSubmitError("Network error occurred.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteFeed = async (youtubeChannelId: string) => {
+    try {
+      const res = await fetch("/api/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          guildId: MOCK_GUILD_ID,
+          youtubeChannelId,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setFeeds(data.feeds);
+      } else {
+        alert(data.error || "Failed to delete feed.");
+      }
+    } catch (err) {
+      alert("Network error occurred.");
+    }
+  };
+
+  const handleSaveVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVerifyError("");
+    setVerifySuccess("");
+    setIsVerifyingSubmit(true);
+
+    if (verifyEnabled && (!verifyChannelId || !verifyRoleId)) {
+      setVerifyError("Please specify both a target Channel and a Verified Role if enabled.");
+      setIsVerifyingSubmit(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          enabled: verifyEnabled,
+          channelId: verifyChannelId,
+          roleId: verifyRoleId,
+          title: verifyTitle,
+          description: verifyDescription,
+          buttonLabel: verifyButtonLabel,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setVerifySuccess("Verification gate configurations saved and deployed successfully!");
+      } else {
+        setVerifyError(data.error || "Failed to save verification settings.");
+      }
+    } catch (err) {
+      setVerifyError("Network error occurred.");
+    } finally {
+      setIsVerifyingSubmit(false);
+    }
+  };
+
+  // Helper to get friendly channel name by ID
+  const getChannelName = (id: string) => {
+    const found = guildChannels.find((c) => c.id === id);
+    return found ? `#${found.name}` : `ID: ${id}`;
+  };
+
+  // Run Threat Simulator Action
+  const startSimulation = () => {
+    if (simulatorState === "scanning") return;
+    setSimulatorState("scanning");
+    setSimSteps([]);
+    setThreatScore(0);
+
+    const steps = [
+      "Scanning server invitation patterns...",
+      "Analyzing user join-rate anomalies (Mass Raid Detection)...",
+      "Evaluating account ages and alt-account profiles...",
+      "Intercepting malicious phishing links & token grabbers...",
+      "Validating webhook permissions & role escalation risks...",
+    ];
+
+    steps.forEach((step, idx) => {
+      setTimeout(() => {
+        setSimSteps((prev) => [...prev, step]);
+        if (idx === steps.length - 1) {
+          setTimeout(() => {
+            setSimulatorState("completed");
+            setThreatScore(98);
+          }, 800);
+        }
+      }, (idx + 1) * 900);
+    });
+  };
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#050508]">
+      {/* Grid overlay background */}
+      <div className="absolute inset-0 bg-grid-cyber opacity-30 pointer-events-none" />
+
+      {/* Decorative Glow Overlays */}
+      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-radial-gradient from-red-600/10 to-transparent blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-radial-gradient from-blue-600/10 to-transparent blur-[120px] pointer-events-none" />
+
+      {/* Navigation Header */}
+      <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050508]/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+              <Shield className="h-5 w-5 text-red-500" />
+              <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 animate-ping" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-lg font-black tracking-wider text-white">
+                GHOST <span className="text-red-500">CORP</span>
+              </span>
+              <span className="text-[10px] tracking-widest text-zinc-500 uppercase">
+                Operating System
+              </span>
+            </div>
+          </div>
+
+          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
+            <a href="#features" className="transition-colors hover:text-white">Features</a>
+            <a href="#simulator" className="transition-colors hover:text-white">Security Lab</a>
+            <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>
+            <a href="#pricing" className="transition-colors hover:text-white">Enterprise</a>
+          </nav>
+
+          <button className="relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:bg-red-700 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)]">
+            <Bot className="h-4 w-4" />
+            <span>Control Center</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <main className="relative z-10 mx-auto max-w-7xl px-6">
+        
+        {/* Hero Section */}
+        <section className="py-20 md:py-32 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/5 px-4 py-1.5 text-xs font-semibold text-red-400 backdrop-blur-md">
+              <Sparkles className="h-3 w-3 animate-pulse" />
+              <span>Ghost Shield v2.4 Enterprise Cyber-Defense</span>
+            </div>
+
+            <h1 className="mt-8 text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
+              Protect. Moderate.
+              <span className="block mt-2 bg-gradient-to-r from-red-500 via-rose-500 to-indigo-500 bg-clip-text text-transparent">
+                Automate.
+              </span>
+            </h1>
+
+            <p className="mx-auto mt-6 max-w-2xl text-base text-zinc-400 sm:text-lg">
+              Replaces Carl-bot, Dyno, MEE6, Wick, and Ticket Tool with a singular, militarily secure, 
+              AI-driven platform. Zero latency. Infinite scale. Complete command sovereignty.
+            </p>
+
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+              <a
+                href="#dashboard"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-bold text-black transition-all hover:bg-zinc-200"
+              >
+                <span>Access Console</span>
+                <ChevronRight className="h-4 w-4" />
+              </a>
+              <button
+                onClick={startSimulation}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition-all hover:bg-white/10 hover:border-white/20"
+              >
+                <Activity className="h-4 w-4" />
+                <span>Simulate Threat</span>
+              </button>
+            </div>
+          </motion.div>
+        </section>
+
+        {/* Real-time Dashboard Controls Section */}
+        <section id="dashboard" className="py-20 border-t border-white/5">
+          <div className="max-w-3xl mx-auto text-center mb-12">
+            <span className="text-xs font-bold tracking-widest text-red-500 uppercase">Interactive Command Center</span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              Control Panel & Live Integrations
+            </h2>
+            <p className="mt-3 text-zinc-400">
+              Select a module from the tab bar below to configure features on your server.
+            </p>
+          </div>
+
+          <div className="glass-card rounded-2xl p-6 border border-zinc-800/80 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            {/* Custom Tab Switcher */}
+            <div className="flex flex-wrap gap-2 border-b border-white/5 pb-4 mb-6">
+              {[
+                { id: "shield", label: "Ghost Shield", icon: Shield },
+                { id: "mod", label: "Moderation", icon: Hammer },
+                { id: "tickets", label: "Tickets", icon: Ticket },
+                { id: "youtube", label: "YouTube Sync", icon: YoutubeIcon },
+                { id: "verification", label: "Verification Gate", icon: UserCheck },
+                { id: "whitelists", label: "Whitelists", icon: Users },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                      isActive
+                        ? "bg-red-600 text-white shadow-md shadow-red-600/20"
+                        : "text-zinc-400 hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* TAB CONTENT: GHOST SHIELD */}
+            {activeTab === "shield" && (
+              <div className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="p-5 rounded-xl border border-white/5 bg-white/5">
+                    <h3 className="font-bold text-white flex items-center gap-2">
+                      <Shield className="h-4 w-4 text-red-500" />
+                      <span>Security Mode</span>
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-2">Configure aggressive auto-response actions for malicious scripts and mass logins.</p>
+                    <div className="mt-4 flex gap-2">
+                      {["LOW", "MEDIUM", "HIGH", "MILITARY"].map((lvl) => (
+                        <span
+                          key={lvl}
+                          className={`px-3 py-1 rounded text-xs font-bold ${
+                            lvl === "MEDIUM"
+                              ? "bg-red-500/20 text-red-400 border border-red-500/30"
+                              : "bg-white/5 text-zinc-500"
+                          }`}
+                        >
+                          {lvl}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-5 rounded-xl border border-white/5 bg-white/5">
+                    <h3 className="font-bold text-white flex items-center gap-2">
+                      <Zap className="h-4 w-4 text-amber-500" />
+                      <span>Active Systems</span>
+                    </h3>
+                    <div className="mt-3 space-y-2 text-xs text-zinc-300">
+                      <div className="flex justify-between"><span>Anti-Spam Filter</span><span className="text-emerald-400">ENABLED</span></div>
+                      <div className="flex justify-between"><span>Mass Invite Blocker</span><span className="text-emerald-400">ENABLED</span></div>
+                      <div className="flex justify-between"><span>Mass-Nuke Protection</span><span className="text-emerald-400">ENABLED</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: MODERATION */}
+            {activeTab === "mod" && (
+              <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-3">
+                <h3 className="font-bold text-white">Auto-Moderation Regex Rules</h3>
+                <p className="text-xs text-zinc-400">Define toxic triggers to instantly ban or mute users.</p>
+                <div className="font-mono text-xs text-zinc-400 space-y-2 mt-4 bg-black/40 p-4 rounded-lg">
+                  <div className="flex justify-between"><span>/discord\.gg\/[a-zA-Z0-9]+/i</span><span className="text-red-400">DELETE & WARN</span></div>
+                  <div className="flex justify-between"><span>/free nitro/i</span><span className="text-red-400">BAN SENDER</span></div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: TICKETS */}
+            {activeTab === "tickets" && (
+              <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-4">
+                <h3 className="font-bold text-white">Support Ticket Panel</h3>
+                <p className="text-xs text-zinc-400">Automatically creates isolated voice/text support channels for users with ratings logs.</p>
+                <div className="border border-white/5 p-4 rounded-lg bg-black/30 flex items-center justify-between text-xs">
+                  <span>Target Category ID: `92837492834792`</span>
+                  <span className="text-zinc-500">HTML Transcript Logs: Active</span>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: YOUTUBE SYNC INTEGRATIONS */}
+            {activeTab === "youtube" && (
+              <div className="space-y-8">
+                {/* Error/Success banners */}
+                {submitError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {submitError}
+                  </div>
+                )}
+                {submitSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {submitSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-8 lg:grid-cols-12">
+                  {/* Form config panel */}
+                  <div className="lg:col-span-7 space-y-5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-red-500" />
+                      <span>Link New YouTube Channel</span>
+                    </h3>
+
+                    <form onSubmit={handleAddFeed} className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">YouTube URL / Handle</label>
+                          <input
+                            type="text"
+                            placeholder="youtube.com/@handle"
+                            value={urlInput}
+                            onChange={(e) => setUrlInput(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Target Discord Channel</label>
+                          <select
+                            value={channelInput}
+                            onChange={(e) => setChannelInput(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50"
+                          >
+                            <option value="">Select a channel...</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Friendly Name (Optional)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Ghost Corporation"
+                            value={friendlyNameInput}
+                            onChange={(e) => setFriendlyNameInput(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Role Ping Tag</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. @everyone or role ID"
+                            value={pingRoleInput}
+                            onChange={(e) => setPingRoleInput(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-zinc-400 uppercase">Custom Embed Title Format</label>
+                        <input
+                          type="text"
+                          value={customTitleInput}
+                          onChange={(e) => setCustomTitleInput(e.target.value)}
+                          className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50"
+                        />
+                        <span className="text-[10px] text-zinc-500">Supports `{`{video_title}`}` and `{`{channel_name}`}`.</span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-zinc-400 uppercase">Custom Message/Alert Body</label>
+                        <input
+                          type="text"
+                          value={customMsgInput}
+                          onChange={(e) => setCustomMsgInput(e.target.value)}
+                          className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50"
+                        />
+                        <span className="text-[10px] text-zinc-500">Supports `{`{channel_name}`}`.</span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50 transition-all"
+                      >
+                        {isSubmitting ? "Linking Feed..." : "Link YouTube Feed"}
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Visual Discord Embed Mock Preview */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <h3 className="text-xs font-bold text-zinc-400 uppercase flex items-center gap-1.5">
+                      <Volume2 className="h-3.5 w-3.5 text-red-500" />
+                      <span>Live Discord Embed Preview</span>
+                    </h3>
+
+                    {/* Discord message container mock */}
+                    <div className="p-4 rounded-xl bg-[#2b2d31] border border-black/20 text-sm font-sans space-y-2 select-none shadow-lg">
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 rounded-full bg-[#ef4444]/15 flex items-center justify-center text-red-500 font-bold border border-red-500/20 shrink-0">
+                          G
+                        </div>
+                        <div className="space-y-1.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-white text-xs hover:underline cursor-pointer">GHOST CORPORATION</span>
+                            <span className="bg-[#5865f2] text-[9px] text-white px-1.5 py-0.5 rounded font-medium scale-90">BOT</span>
+                            <span className="text-[10px] text-zinc-400">Today at 8:30 PM</span>
+                          </div>
+                          
+                          <p className="text-zinc-200 text-xs font-medium">
+                            {pingRoleInput && <span className="text-[#e0c4ff] hover:underline cursor-pointer mr-1">{pingRoleInput}</span>}
+                            {customMsgInput
+                              .replace(/{channel_name}/g, friendlyNameInput || "Ghost Corporation")
+                              .replace(/\*\*(.*?)\*\*/g, "$1")}
+                          </p>
+
+                          <div className="border-l-4 border-[#ef4444] bg-[#1e1f22] rounded px-4 py-3 max-w-[430px] space-y-2">
+                            <span className="text-[10px] font-bold text-zinc-400 tracking-wider">YouTube Uplink</span>
+                            <h4 className="text-sm font-semibold text-[#00a8fc] hover:underline cursor-pointer">
+                              {customTitleInput
+                                .replace(/{video_title}/g, "BUILDING GHOST BOT ECOSYSTEM!")
+                                .replace(/{channel_name}/g, friendlyNameInput || "Ghost Corporation")}
+                            </h4>
+                            <p className="text-xs text-zinc-300 leading-normal">
+                              Check out the latest upload from {friendlyNameInput || "Ghost Corporation"}! Like and subscribe!
+                            </p>
+                            <div className="relative aspect-video rounded overflow-hidden border border-black/40">
+                              <img
+                                src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+                                alt="Video Thumbnail"
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/10 hover:bg-black/0 transition-colors" />
+                            </div>
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Linked Feeds Table */}
+                <div className="border-t border-white/5 pt-8">
+                  <h3 className="text-base font-bold text-white mb-4">Linked Feeds ({feeds.length})</h3>
+
+                  {isLoadingFeeds ? (
+                    <div className="text-xs text-zinc-500 py-4 flex items-center gap-2">
+                      <RefreshCw className="h-3 w-3 animate-spin text-red-500" />
+                      <span>Fetching active feeds from database...</span>
+                    </div>
+                  ) : feeds.length === 0 ? (
+                    <p className="text-xs text-zinc-500">No YouTube channels linked to this server yet.</p>
+                  ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {feeds.map((feed) => (
+                        <div key={feed.youtubeChannelId} className="p-4 rounded-xl border border-white/5 bg-[#0a0a0f] flex items-center justify-between gap-4">
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-xs font-bold text-white truncate">{feed.youtubeChannelName}</p>
+                            <p className="text-[10px] text-zinc-500 font-mono truncate">ID: {feed.youtubeChannelId}</p>
+                            <p className="text-[10px] text-red-400">Target Channel: {getChannelName(feed.discordChannelId)}</p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteFeed(feed.youtubeChannelId)}
+                            className="p-2 rounded-lg bg-red-600/10 border border-red-500/20 text-red-400 hover:bg-red-600 hover:text-white transition-all shrink-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: RULES VERIFICATION GATE */}
+            {activeTab === "verification" && (
+              <div className="space-y-8">
+                {/* Error/Success banners */}
+                {verifyError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {verifyError}
+                  </div>
+                )}
+                {verifySuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {verifySuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-8 lg:grid-cols-12">
+                  {/* Configuration Form */}
+                  <div className="lg:col-span-7 space-y-5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Lock className="h-4 w-4 text-red-500" />
+                      <span>Configure Rules Verification Gate</span>
+                    </h3>
+
+                    <form onSubmit={handleSaveVerification} className="space-y-4">
+                      {/* Active Toggle Switch */}
+                      <div className="flex items-center justify-between p-4 rounded-xl border border-white/5 bg-white/5">
+                        <div>
+                          <span className="text-xs font-bold text-white block">Verification Status</span>
+                          <span className="text-[10px] text-zinc-400">Enable or disable the verification gateway requirements for new members.</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setVerifyEnabled(!verifyEnabled)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                            verifyEnabled ? "bg-red-600" : "bg-zinc-800"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                              verifyEnabled ? "translate-x-6" : "translate-x-1"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Inputs Row */}
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Verification Channel</label>
+                          <select
+                            value={verifyChannelId}
+                            onChange={(e) => setVerifyChannelId(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50 animate-fade-in"
+                          >
+                            <option value="">Select a channel...</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Verified Role</label>
+                          <select
+                            value={verifyRoleId}
+                            onChange={(e) => setVerifyRoleId(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50 animate-fade-in"
+                          >
+                            <option value="">Select a role...</option>
+                            {guildRoles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                @{r.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Title & Button Label */}
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Embed Title</label>
+                          <input
+                            type="text"
+                            value={verifyTitle}
+                            onChange={(e) => setVerifyTitle(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Button Label</label>
+                          <input
+                            type="text"
+                            value={verifyButtonLabel}
+                            onChange={(e) => setVerifyButtonLabel(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Description */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-zinc-400 uppercase">Embed Description</label>
+                        <textarea
+                          rows={3}
+                          value={verifyDescription}
+                          onChange={(e) => setVerifyDescription(e.target.value)}
+                          className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50 resize-none"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isVerifyingSubmit}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50 transition-all"
+                      >
+                        {isVerifyingSubmit ? "Saving Gateway Config..." : "Save Verification Config"}
+                      </button>
+                    </form>
+
+                    <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] leading-relaxed">
+                      💡 **Server Integration Tip**: After saving, the verification card is automatically posted to the channel! Ensure the **GHOST CORPORATION** role is positioned *higher* than the configured verified role in your server&apos;s role settings, otherwise the bot won&apos;t have permission to assign it!
+                    </div>
+                  </div>
+
+                  {/* Discord Verification Embed Preview */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <h3 className="text-xs font-bold text-zinc-400 uppercase flex items-center gap-1.5">
+                      <Volume2 className="h-3.5 w-3.5 text-red-500" />
+                      <span>Live Discord Gateway Preview</span>
+                    </h3>
+
+                    {/* Discord message container mock */}
+                    <div className="p-4 rounded-xl bg-[#2b2d31] border border-black/20 text-sm font-sans space-y-2 select-none shadow-lg">
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 rounded-full bg-[#ef4444]/15 flex items-center justify-center text-red-500 font-bold border border-red-500/20 shrink-0">
+                          G
+                        </div>
+                        <div className="space-y-2.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-white text-xs hover:underline cursor-pointer">GHOST CORPORATION</span>
+                            <span className="bg-[#5865f2] text-[9px] text-white px-1.5 py-0.5 rounded font-medium scale-90">BOT</span>
+                            <span className="text-[10px] text-zinc-400">Today at 8:35 PM</span>
+                          </div>
+
+                          {/* Embed Card */}
+                          <div className="border-l-4 border-[#3b82f6] bg-[#1e1f22] rounded px-4 py-3 max-w-[430px] space-y-2">
+                            <h4 className="text-sm font-bold text-white leading-normal">
+                              {verifyTitle || "Server Verification Required"}
+                            </h4>
+                            <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+                              {verifyDescription || "Click the button below to verify your account and gain access to the server."}
+                            </p>
+                          </div>
+
+                          {/* Verify Button */}
+                          <div className="flex">
+                            <button
+                              type="button"
+                              className="px-4 py-2 bg-[#248046] hover:bg-[#1a6535] text-white text-xs font-semibold rounded transition-colors flex items-center gap-1.5 shadow"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>{verifyButtonLabel || "Verify"}</span>
+                            </button>
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: WHITELISTS */}
+            {activeTab === "whitelists" && (
+              <div className="space-y-8 animate-fade-in">
+                {/* Error/Success banners */}
+                {whitelistError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {whitelistError}
+                  </div>
+                )}
+                {whitelistSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {whitelistSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-6 md:grid-cols-3">
+                  
+                  {/* General Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Shield className="h-4 w-4 text-red-500" />
+                        <span>Shield General Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Bypasses standard raid, spam limits, and media blocks.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={generalInput}
+                        onChange={(e) => setGeneralInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "general", generalInput)}
+                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {generalWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        generalWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "general", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Link Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <UserCheck className="h-4 w-4 text-blue-500" />
+                        <span>Link & Invite Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Allowed to send website links and invite codes.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={linkInput}
+                        onChange={(e) => setLinkInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "link", linkInput)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {linkWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        linkWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "link", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Executable Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Lock className="h-4 w-4 text-emerald-500" />
+                        <span>Executable & APK Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Allowed to upload `.exe` and `.apk` files.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="User ID..."
+                        value={exeInput}
+                        onChange={(e) => setExeInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "exe", exeInput)}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {exeWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
+                      ) : (
+                        exeWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "exe", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Features Showcase */}
+        <section id="features" className="py-20 border-t border-white/5">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold tracking-widest text-red-500 uppercase">SOVEREIGN SERVER CONTROL</span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              One Bot to Govern Them All.
+            </h2>
+            <p className="mt-4 text-zinc-400">
+              Ghost bundles every critical management feature into a unified modular dashboard, 
+              optimizing memory usage and reducing server ping times.
+            </p>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                icon: Shield,
+                title: "Ghost Shield Protection",
+                desc: "Defeats malicious raids, permission updates, mass kicks, and channel deletions instantly using auto-rollback snapshots.",
+                glow: "glow-overlay-crimson",
+                hoverClass: "glass-card-hover"
+              },
+              {
+                icon: Hammer,
+                title: "Professional Moderation",
+                desc: "Integrated warn levels, temp-bans, mute frameworks, logs, regex filter automations, and note storage tools.",
+                glow: "glow-overlay-blue",
+                hoverClass: "glass-card-hover-blue"
+              },
+              {
+                icon: Ticket,
+                title: "Enterprise Ticket Center",
+                desc: "Infinite panels, dynamic departments, interactive buttons, custom forms, rating reports, and HTML/PDF archives.",
+                glow: "glow-overlay-crimson",
+                hoverClass: "glass-card-hover"
+              },
+              {
+                icon: UserCheck,
+                title: "Rich Welcome / Boost Customizations",
+                desc: "Creates dynamically composed Canvas welcome cards, rules verification logic, and custom boosts tracking.",
+                glow: "glow-overlay-blue",
+                hoverClass: "glass-card-hover-blue"
+              },
+              {
+                icon: ScrollText,
+                title: "Absolute Auditing Logs",
+                desc: "Tracks edits, deletes, voice states, invite logs, ticket transitions, payment cycles, and dashboard configurations.",
+                glow: "glow-overlay-crimson",
+                hoverClass: "glass-card-hover"
+              },
+              {
+                icon: Bot,
+                title: "Ghost Intelligence (AI)",
+                desc: "Scam detector systems, AI auto responses, toxicity filters, ticket support agent auto replies, and message summaries.",
+                glow: "glow-overlay-blue",
+                hoverClass: "glass-card-hover-blue"
+              }
+            ].map((feat, i) => (
+              <div key={i} className={`relative overflow-hidden glass-card rounded-2xl p-6 border border-white/5 ${feat.hoverClass}`}>
+                {/* Glow Background */}
+                <div className={`absolute top-[-20%] left-[-20%] ${feat.glow} opacity-60`} />
+                <div className="relative z-10">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 border border-white/10 mb-5">
+                    <feat.icon className="h-6 w-6 text-zinc-100" />
+                  </div>
+                  <h3 className="text-lg font-bold text-white">{feat.title}</h3>
+                  <p className="mt-3 text-sm text-zinc-400 leading-relaxed">{feat.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-white/5 bg-[#050508]/60 py-12">
+        <div className="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-6 text-sm text-zinc-500">
+          <div className="flex items-center gap-2">
+            <span className="font-extrabold text-white">GHOST CORP</span>
+            <span>&copy; {new Date().getFullYear()} All Rights Reserved.</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
+            <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+            <a href="#" className="hover:text-white transition-colors">Discord Server</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "buildCommand": "npm run build --workspace=packages/database --workspace=packages/shared && npm run build --workspace=apps/dashboard",
+  "outputDirectory": "apps/dashboard/.next",
+  "installCommand": "npm install",
+  "framework": "nextjs",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" }
+  ]
+}

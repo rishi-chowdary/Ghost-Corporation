@@ -1,0 +1,69 @@
+import { GhostClient } from "./client";
+import { logger } from "@ghost-corp/shared";
+import { connectDatabase, connectRedis } from "@ghost-corp/database";
+import { initYoutubeTracker } from "./services/youtubeService";
+import dotenv from "dotenv";
+import path from "path";
+
+// Load configuration variables
+dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+dotenv.config();
+
+const MONGO_URI =
+  process.env.MONGO_URI || "mongodb://localhost:27017/ghost_corp";
+const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
+const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
+
+async function start() {
+  logger.info("Initializing Ghost Corporation Discord client bootloader...");
+
+  // Connect to MongoDB and Redis
+  try {
+    await connectDatabase(MONGO_URI);
+    connectRedis(REDIS_URL);
+  } catch (error) {
+    logger.warn(
+      { error },
+      "Database connection failed. Running Bot Client in offline mode."
+    );
+  }
+
+  try {
+    // Create client instance and load core components
+    const client = new GhostClient();
+    await client.loadEvents();
+    await client.loadCommands();
+
+    client.once("ready", () => {
+      logger.info(
+        `Discord Gateway session established. Ready as: ${client.user?.tag || "Ghost Client"}`
+      );
+      initYoutubeTracker(client);
+    });
+
+    if (!DISCORD_TOKEN || DISCORD_TOKEN === "your_bot_token_here") {
+      logger.warn(
+        "WARNING: DISCORD_TOKEN environment variable is not configured. Running client in offline validation mode."
+      );
+      logger.info(
+        "Dry-run initialization successful. All dependencies mapped correctly."
+      );
+      return;
+    }
+
+    await client.login(DISCORD_TOKEN);
+  } catch (error: any) {
+    logger.fatal(
+      { 
+        errMessage: error?.message, 
+        errStack: error?.stack,
+        error 
+      }, 
+      "Critical: Failed to login to Discord Gateway"
+    );
+    process.exit(1);
+  }
+}
+
+start();
+export { start };
