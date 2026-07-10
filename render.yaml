@@ -1,0 +1,17 @@
+services:
+  - type: worker
+    name: ghost-bot
+    env: node
+    # Since this is a monorepo, we install all dependencies at root, then build the bot
+    buildCommand: npm install && cd apps/bot && npm run build
+    # After building, we start the bot specifically
+    startCommand: npm run start --workspace=apps/bot
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
