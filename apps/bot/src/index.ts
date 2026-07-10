@@ -40,52 +40,66 @@ async function start() {
         `Discord Gateway session established. Ready as: ${client.user?.tag || "Ghost Client"}`
       );
       initYoutubeTracker(client);
-      
+      // Auto-deploy slash commands
+      try {
+        const commandsData = client.commands.map(cmd => cmd.data.toJSON());
+        await client.application?.commands.set(commandsData);
+        logger.info(`Successfully auto-deployed ${commandsData.length} slash commands to Discord on boot.`);
+      } catch (err) {
+        logger.error({ err }, "Failed to auto-deploy slash commands");
+      }
+
       // Load Music Player
       try {
         const { initMusicPlayer } = require("./music/player");
         const player = await initMusicPlayer(client);
         
-        // 24/7 Music Setup
-        const { Guild } = require("@ghost-corp/database");
-        const guilds = await Guild.find({ "musicConfig.enabled": true });
-        
-        for (const dbGuild of guilds) {
-          if (dbGuild.musicConfig?.voiceChannelIds?.length) {
-            try {
-              const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
-              if (guild) {
-                // Update Bot Nickname if set
-                if (dbGuild.musicConfig.botName) {
-                  await guild.members.me?.setNickname(dbGuild.musicConfig.botName).catch(() => {});
-                }
+        // 24/7 Music Setup Function
+        const checkAndJoinMusicChannels = async () => {
+          const { Guild } = require("@ghost-corp/database");
+          const guilds = await Guild.find({ "musicConfig.enabled": true });
+          
+          for (const dbGuild of guilds) {
+            if (dbGuild.musicConfig?.voiceChannelIds?.length) {
+              try {
+                const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
+                if (guild) {
+                  // Update Bot Nickname if set
+                  if (dbGuild.musicConfig.botName) {
+                    await guild.members.me?.setNickname(dbGuild.musicConfig.botName).catch(() => {});
+                  }
 
-                // Connect to all configured voice channels
-                for (const channelId of dbGuild.musicConfig.voiceChannelIds) {
-                  const channel = await guild.channels.fetch(channelId).catch(() => null);
-                  if (channel && channel.isVoiceBased()) {
-                    const queue = player.nodes.create(guild, {
-                      selfDeaf: true,
-                      leaveOnEmpty: false,
-                      leaveOnEnd: false,
-                      leaveOnStop: false,
-                    });
-                    
-                    // The player can technically only connect to ONE channel per guild natively at a time via @discordjs/voice unless multiple connections are managed manually,
-                    // however discord-player manages one connection per guild node.
-                    // If multiple are configured, the last one connected will be the active one, or we can just pick the first.
-                    // Let's iterate and just connect to the first available one to avoid conflicting guild node states in discord-player.
-                    await queue.connect(channel);
-                    logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
-                    break; // break out of inner loop as discord-player handles 1 connection per guild natively
+                  // Connect to all configured voice channels
+                  for (const channelId of dbGuild.musicConfig.voiceChannelIds) {
+                    const channel = await guild.channels.fetch(channelId).catch(() => null);
+                    if (channel && channel.isVoiceBased()) {
+                      const queue = player.nodes.create(guild, {
+                        selfDeaf: true,
+                        leaveOnEmpty: false,
+                        leaveOnEnd: false,
+                        leaveOnStop: false,
+                      });
+                      
+                      if (!queue.connection) {
+                        await queue.connect(channel);
+                        logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
+                      }
+                      break; // discord-player handles 1 connection per guild natively
+                    }
                   }
                 }
+              } catch (err) {
+                logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channels");
               }
-            } catch (err) {
-              logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channels");
             }
           }
-        }
+        };
+
+        // Run once on boot
+        await checkAndJoinMusicChannels();
+
+        // Run every 30 seconds to catch dashboard updates instantly without bot restart
+        setInterval(checkAndJoinMusicChannels, 30000);
       } catch (err) {
         logger.error({ err }, "Failed to initialize music player on startup");
       }
