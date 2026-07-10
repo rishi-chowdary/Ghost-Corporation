@@ -47,6 +47,7 @@ export default function Home() {
 
   // Guild Channels & Roles lists fetched from Discord API
   const [guildChannels, setGuildChannels] = useState<{ id: string; name: string }[]>([]);
+  const [guildVoiceChannels, setGuildVoiceChannels] = useState<{ id: string; name: string }[]>([]);
   const [guildRoles, setGuildRoles] = useState<{ id: string; name: string }[]>([]);
   const [isLoadingGuildInfo, setIsLoadingGuildInfo] = useState(false);
 
@@ -108,7 +109,8 @@ export default function Home() {
 
   // Music Config States
   const [musicEnabled, setMusicEnabled] = useState(false);
-  const [musicVoiceChannelId, setMusicVoiceChannelId] = useState("");
+  const [musicVoiceChannelIds, setMusicVoiceChannelIds] = useState<string[]>([]);
+  const [musicBotName, setMusicBotName] = useState("GHOST 24/7");
   const [musicError, setMusicError] = useState("");
   const [musicSuccess, setMusicSuccess] = useState("");
   const [isMusicSubmit, setIsMusicSubmit] = useState(false);
@@ -342,7 +344,8 @@ export default function Home() {
       if (res.ok) {
         const data = await res.json();
         setMusicEnabled(data.config?.enabled || false);
-        setMusicVoiceChannelId(data.config?.voiceChannelId || "");
+        setMusicVoiceChannelIds(data.config?.voiceChannelIds || []);
+        setMusicBotName(data.config?.botName || "GHOST 24/7");
       }
     } catch (err) {
       console.error("Failed to fetch music config:", err);
@@ -362,7 +365,8 @@ export default function Home() {
         body: JSON.stringify({
           guildId: MOCK_GUILD_ID,
           enabled: musicEnabled,
-          voiceChannelId: musicVoiceChannelId,
+          voiceChannelIds: musicVoiceChannelIds,
+          botName: musicBotName,
         }),
       });
 
@@ -391,6 +395,7 @@ export default function Home() {
       const data = await res.json();
       if (res.ok) {
         setGuildChannels(data.channels || []);
+        setGuildVoiceChannels(data.voiceChannels || []);
         setGuildRoles(data.roles || []);
       }
     } catch (err) {
@@ -1991,20 +1996,41 @@ export default function Home() {
 
                       <div className="space-y-4">
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Target Voice Channel</label>
-                          <select
-                            value={musicVoiceChannelId}
-                            onChange={(e) => setMusicVoiceChannelId(e.target.value)}
+                          <label className="text-xs font-semibold text-zinc-300">Bot Name</label>
+                          <input
+                            type="text"
+                            value={musicBotName}
+                            onChange={(e) => setMusicBotName(e.target.value)}
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                          >
-                            <option value="">Select a voice channel</option>
-                            {guildChannels
-                              .map((ch) => (
-                                <option key={ch.id} value={ch.id}>
-                                  # {ch.name}
-                                </option>
-                              ))}
-                          </select>
+                            placeholder="GHOST 24/7"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Target Voice Channels (Multiple allowed)</label>
+                          <div className="max-h-48 overflow-y-auto bg-black/50 border border-white/10 rounded-lg p-2 space-y-1">
+                            {guildVoiceChannels.length === 0 ? (
+                              <div className="p-2 text-xs text-zinc-500">No voice channels found in server.</div>
+                            ) : (
+                              guildVoiceChannels.map((ch) => (
+                                <label key={ch.id} className="flex items-center gap-3 p-2 rounded hover:bg-white/5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={musicVoiceChannelIds.includes(ch.id)}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        setMusicVoiceChannelIds([...musicVoiceChannelIds, ch.id]);
+                                      } else {
+                                        setMusicVoiceChannelIds(musicVoiceChannelIds.filter(id => id !== ch.id));
+                                      }
+                                    }}
+                                    className="rounded border-white/20 bg-black/50 text-emerald-500 focus:ring-emerald-500/50"
+                                  />
+                                  <span className="text-sm text-zinc-300">🔊 {ch.name}</span>
+                                </label>
+                              ))
+                            )}
+                          </div>
                         </div>
                       </div>
 

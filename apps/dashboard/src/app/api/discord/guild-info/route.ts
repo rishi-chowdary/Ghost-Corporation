@@ -35,9 +35,17 @@ export async function GET(req: NextRequest) {
     }
 
     const rawChannels = await channelsRes.json();
-    // Filter for Text Channels only (type = 0)
+    // Filter for Text Channels (type = 0)
     const textChannels = rawChannels
       .filter((c: any) => c.type === 0)
+      .map((c: any) => ({
+        id: c.id,
+        name: c.name,
+      }));
+
+    // Filter for Voice Channels (type = 2)
+    const voiceChannels = rawChannels
+      .filter((c: any) => c.type === 2)
       .map((c: any) => ({
         id: c.id,
         name: c.name,
@@ -66,6 +74,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       channels: textChannels,
+      voiceChannels: voiceChannels,
       roles: guildRoles,
     });
   } catch (err: any) {

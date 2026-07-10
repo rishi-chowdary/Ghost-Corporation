@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     await ensureDatabase();
 
     const body = await req.json();
-    const { guildId, enabled, voiceChannelId } = body;
+    const { guildId, enabled, voiceChannelIds, botName } = body;
 
     if (!guildId) {
       return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
 
     dbGuild.musicConfig = {
       enabled: enabled || false,
-      voiceChannelId: voiceChannelId || "",
+      voiceChannelIds: Array.isArray(voiceChannelIds) ? voiceChannelIds : [],
+      botName: botName || "GHOST 24/7",
     };
 
     await dbGuild.save();

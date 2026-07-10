@@ -51,25 +51,38 @@ async function start() {
         const guilds = await Guild.find({ "musicConfig.enabled": true });
         
         for (const dbGuild of guilds) {
-          if (dbGuild.musicConfig?.voiceChannelId) {
+          if (dbGuild.musicConfig?.voiceChannelIds?.length) {
             try {
               const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
               if (guild) {
-                const channel = await guild.channels.fetch(dbGuild.musicConfig.voiceChannelId).catch(() => null);
-                if (channel && channel.isVoiceBased()) {
-                  // Connect to the voice channel for 24/7 mode
-                  const queue = player.nodes.create(guild, {
-                    selfDeaf: true,
-                    leaveOnEmpty: false,
-                    leaveOnEnd: false,
-                    leaveOnStop: false,
-                  });
-                  await queue.connect(channel);
-                  logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
+                // Update Bot Nickname if set
+                if (dbGuild.musicConfig.botName) {
+                  await guild.members.me?.setNickname(dbGuild.musicConfig.botName).catch(() => {});
+                }
+
+                // Connect to all configured voice channels
+                for (const channelId of dbGuild.musicConfig.voiceChannelIds) {
+                  const channel = await guild.channels.fetch(channelId).catch(() => null);
+                  if (channel && channel.isVoiceBased()) {
+                    const queue = player.nodes.create(guild, {
+                      selfDeaf: true,
+                      leaveOnEmpty: false,
+                      leaveOnEnd: false,
+                      leaveOnStop: false,
+                    });
+                    
+                    // The player can technically only connect to ONE channel per guild natively at a time via @discordjs/voice unless multiple connections are managed manually,
+                    // however discord-player manages one connection per guild node.
+                    // If multiple are configured, the last one connected will be the active one, or we can just pick the first.
+                    // Let's iterate and just connect to the first available one to avoid conflicting guild node states in discord-player.
+                    await queue.connect(channel);
+                    logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
+                    break; // break out of inner loop as discord-player handles 1 connection per guild natively
+                  }
                 }
               }
             } catch (err) {
-              logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channel");
+              logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channels");
             }
           }
         }
