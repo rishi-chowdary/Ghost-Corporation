@@ -50,7 +50,7 @@ export const playCommand: BotCommand = {
       
       const searchResult = await player.search(query, {
         requestedBy: interaction.user,
-        searchEngine: isUrl ? QueryType.AUTO : QueryType.SPOTIFY_SEARCH,
+        searchEngine: isUrl ? QueryType.AUTO : QueryType.YOUTUBE_SEARCH,
       });
 
       if (!searchResult.hasTracks()) {
