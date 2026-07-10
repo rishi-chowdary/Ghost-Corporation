@@ -890,7 +890,7 @@ export default function Home() {
                         <span
                           key={lvl}
                           className={`px-3 py-1 rounded text-xs font-bold ${
-                            lvl === "MEDIUM"
+                            lvl === "MILITARY"
                               ? "bg-red-500/20 text-red-400 border border-red-500/30"
                               : "bg-white/5 text-zinc-500"
                           }`}
