@@ -87,6 +87,7 @@ export default function Home() {
   const [ticketFooterIconUrl, setTicketFooterIconUrl] = useState("");
   const [ticketAuthorName, setTicketAuthorName] = useState("");
   const [ticketAuthorIconUrl, setTicketAuthorIconUrl] = useState("");
+  const [ticketMentions, setTicketMentions] = useState("");
   const [ticketError, setTicketError] = useState("");
   const [ticketSuccess, setTicketSuccess] = useState("");
   const [isTicketSubmit, setIsTicketSubmit] = useState(false);
@@ -332,6 +333,7 @@ export default function Home() {
         setTicketFooterIconUrl(data.config.footerIconUrl || "");
         setTicketAuthorName(data.config.authorName || "");
         setTicketAuthorIconUrl(data.config.authorIconUrl || "");
+        setTicketMentions(data.config.mentions || "");
       }
     } catch (err) {
       console.error("Failed to fetch tickets config:", err);
@@ -443,6 +445,7 @@ export default function Home() {
           footerIconUrl: ticketFooterIconUrl,
           authorName: ticketAuthorName,
           authorIconUrl: ticketAuthorIconUrl,
+          mentions: ticketMentions,
         }),
       });
 
@@ -1108,6 +1111,18 @@ export default function Home() {
                               className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                             />
                           </div>
+                        </div>
+                        
+                        <div className="space-y-1.5 pt-2 border-t border-white/5 mt-2">
+                          <label className="text-xs font-semibold text-zinc-300">Auto-Mention Tags (Roles or Users)</label>
+                          <input 
+                            type="text" 
+                            placeholder="e.g. <@123456789> <@&987654321> @everyone"
+                            value={ticketMentions}
+                            onChange={(e) => setTicketMentions(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          />
+                          <p className="text-[10px] text-zinc-500">These tags will be pinged inside the ticket thread when it opens.</p>
                         </div>
                       </div>
 

@@ -87,6 +87,7 @@ export interface IGuild extends Document {
     footerIconUrl?: string;
     authorName?: string;
     authorIconUrl?: string;
+    mentions?: string;
   };
   globalEmbedColor?: string;
   welcomeConfig?: {
@@ -199,6 +200,7 @@ const GuildSchema = new Schema<IGuild>(
       footerIconUrl: { type: String, default: "" },
       authorName: { type: String, default: "" },
       authorIconUrl: { type: String, default: "" },
+      mentions: { type: String, default: "" },
     },
     globalEmbedColor: { type: String, default: "#5865F2" },
     welcomeConfig: {

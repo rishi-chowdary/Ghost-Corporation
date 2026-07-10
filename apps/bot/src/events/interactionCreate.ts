@@ -126,8 +126,13 @@ async function handleTicketButton(interaction: any): Promise<void> {
 
     const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton);
 
+    // Construct message content including configured mentions
+    const messageContent = config.mentions 
+      ? `<@${interaction.user.id}> ${config.mentions}`
+      : `<@${interaction.user.id}>`;
+
     await ticketThread.send({
-      content: `<@${interaction.user.id}>`,
+      content: messageContent,
       embeds: [welcomeEmbed],
       components: [actionRow]
     });

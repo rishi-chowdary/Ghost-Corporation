@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
       footerIconUrl: "",
       authorName: "",
       authorIconUrl: "",
+      mentions: "",
     };
 
     return NextResponse.json({ config });
@@ -68,7 +69,8 @@ export async function POST(req: NextRequest) {
     const { 
       guildId, enabled, panelChannelId, ticketTargetChannelId, 
       title, description, buttonLabel,
-      color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl
+      color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
+      mentions
     } = body;
 
     if (!guildId) {
@@ -146,6 +148,7 @@ export async function POST(req: NextRequest) {
       footerIconUrl: footerIconUrl || "",
       authorName: authorName || "",
       authorIconUrl: authorIconUrl || "",
+      mentions: mentions || "",
     };
 
     await dbGuild.save();
