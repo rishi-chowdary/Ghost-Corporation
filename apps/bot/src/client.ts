@@ -16,6 +16,9 @@ import { lockdownCommand } from "./commands/lockdown";
 import { youtubeCommand } from "./commands/youtube";
 import { verificationCommand } from "./commands/verification";
 import { cleanCommand } from "./commands/clean";
+import { playCommand } from "./commands/play";
+import { skipCommand } from "./commands/skip";
+import { stopCommand } from "./commands/stop";
 
 export interface BotCommand {
   data: {
@@ -95,6 +98,9 @@ export class GhostClient extends Client {
       youtubeCommand,
       verificationCommand,
       cleanCommand,
+      playCommand,
+      skipCommand,
+      stopCommand,
     ];
 
     for (const command of commandList) {

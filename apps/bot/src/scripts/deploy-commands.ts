@@ -8,6 +8,9 @@ import { lockdownCommand } from "../commands/lockdown";
 import { youtubeCommand } from "../commands/youtube";
 import { verificationCommand } from "../commands/verification";
 import { cleanCommand } from "../commands/clean";
+import { playCommand } from "../commands/play";
+import { skipCommand } from "../commands/skip";
+import { stopCommand } from "../commands/stop";
 import dotenv from "dotenv";
 import path from "path";
 
@@ -35,6 +38,9 @@ const commands = [
   youtubeCommand.data.toJSON(),
   verificationCommand.data.toJSON(),
   cleanCommand.data.toJSON(),
+  playCommand.data.toJSON(),
+  skipCommand.data.toJSON(),
+  stopCommand.data.toJSON(),
 ];
 
 const rest = new REST({ version: "10" }).setToken(token);
