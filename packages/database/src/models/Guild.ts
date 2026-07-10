@@ -191,7 +191,7 @@ const GuildSchema = new Schema<IGuild>(
       enabled: { type: Boolean, default: false },
       channelId: { type: String, default: "" },
       title: { type: String, default: "Welcome to {server}!" },
-      description: { type: String, default: "𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>\n\n<a:emoji_5:1264284173393461349> 𝑪𝒉𝒂𝒕 𝑯𝒆𝒓𝒆 <#1295077107348541467>\n\n<a:emoji_5:1264284173393461349> 𝑴𝒖𝒔𝒕 𝑭𝒐𝒍𝒍𝒐𝒘 <#1295077107348541465>\n\n<a:emoji_5:1264284173393461349> 𝑭𝒐𝒓 𝑮𝒖𝒊𝒍𝒅 𝑻𝒓𝒂𝒊𝒍𝒔 <#1295077107755651100>" },
+      description: { type: String, default: "Welcome {user}! We are glad to have you here." },
       imageUrl: { type: String, default: "" },
       thumbnailUrl: { type: String, default: "" },
       withMemberCount: { type: Boolean, default: true },

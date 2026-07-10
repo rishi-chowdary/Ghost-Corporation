@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+  import { NextRequest, NextResponse } from "next/server";
 import { connectDatabase, Guild } from "@ghost-corp/database";
 import { getSession } from "@/lib/auth";
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       enabled: false,
       channelId: "",
       title: "Welcome to {server}!",
-      description: "𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>\n\n<a:emoji_5:1264284173393461349> 𝑪𝒉𝒂𝒕 𝑯𝒆𝒓𝒆 <#1295077107348541467>\n\n<a:emoji_5:1264284173393461349> 𝑴𝒖𝒔𝒕 𝑭𝒐𝒍𝒍𝒐𝒘 <#1295077107348541465>\n\n<a:emoji_5:1264284173393461349> 𝑭𝒐𝒓 𝑮𝒖𝒊𝒍𝒅 𝑻𝒓𝒂𝒊𝒍𝒔 <#1295077107755651100>",
+      description: "Welcome {user}! We are glad to have you here.",
       imageUrl: "",
       thumbnailUrl: "",
       withMemberCount: true,
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
       enabled: config.enabled ?? false,
       channelId: config.channelId || "",
       title: config.title || "Welcome to {server}!",
-      description: config.description || "𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>\n\n<a:emoji_5:1264284173393461349> 𝑪𝒉𝒂𝒕 𝑯𝒆𝒓𝒆 <#1295077107348541467>\n\n<a:emoji_5:1264284173393461349> 𝑴𝒖𝒔𝒕 𝑭𝒐𝒍𝒍𝒐𝒘 <#1295077107348541465>\n\n<a:emoji_5:1264284173393461349> 𝑭𝒐𝒓 𝑮𝒖𝒊𝒍𝒅 𝑻𝒓𝒂𝒊𝒍𝒔 <#1295077107755651100>",
+      description: config.description || "Welcome {user}! We are glad to have you here.",
       imageUrl: config.imageUrl || "",
       thumbnailUrl: config.thumbnailUrl || "",
       withMemberCount: config.withMemberCount ?? true,
