@@ -3,6 +3,8 @@ import { DefaultExtractors } from "@discord-player/extractor";
 import { EmbedBuilder } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 
+process.env.FFMPEG_PATH = require("ffmpeg-static");
+
 let player: Player | null = null;
 
 export async function initMusicPlayer(client: any) {

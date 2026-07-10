@@ -58,7 +58,7 @@ export const playCommand: BotCommand = {
         return;
       }
 
-      const { track } = await player.play(channel, searchResult, {
+      const { track, queue } = await player.play(channel, searchResult, {
         nodeOptions: {
           metadata: {
             channel: interaction.channel,
@@ -72,7 +72,17 @@ export const playCommand: BotCommand = {
         },
       });
 
-      await interaction.editReply(`⏳ Added **${track.title}** to the queue!`);
+      if (!queue.node.isPlaying()) {
+        await queue.node.play();
+      }
+
+      const queuePosition = queue.node.getTrackPosition(track);
+      
+      if (queuePosition > 0 || queue.currentTrack !== track) {
+        await interaction.editReply(`⏳ Added **${track.title}** to the queue! (Position: #${queue.tracks.size})`);
+      } else {
+        await interaction.editReply(`🎶 Now playing **${track.title}**!`);
+      }
     } catch (err: any) {
       logger.error({ err }, "Error playing track");
       await interaction.editReply(`❌ An error occurred: ${err.message}`);
