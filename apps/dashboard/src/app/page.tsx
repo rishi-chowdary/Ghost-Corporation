@@ -76,7 +76,7 @@ export default function Home() {
   // Ticket Config States
   const [ticketEnabled, setTicketEnabled] = useState(false);
   const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
-  const [ticketCategoryId, setTicketCategoryId] = useState("");
+  const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
   const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
@@ -296,7 +296,7 @@ export default function Home() {
       if (data.config) {
         setTicketEnabled(data.config.enabled);
         setTicketPanelChannelId(data.config.panelChannelId || "");
-        setTicketCategoryId(data.config.ticketCategoryId || "");
+        setTicketTargetChannelId(data.config.ticketTargetChannelId || "");
         setTicketTitle(data.config.title || "Support Tickets");
         setTicketDescription(data.config.description || "Click the button below to open a private support ticket.");
         setTicketButtonLabel(data.config.buttonLabel || "Create Ticket");
@@ -379,7 +379,7 @@ export default function Home() {
           guildId: MOCK_GUILD_ID,
           enabled: ticketEnabled,
           panelChannelId: ticketPanelChannelId,
-          ticketCategoryId: ticketCategoryId,
+          ticketTargetChannelId: ticketTargetChannelId,
           title: ticketTitle,
           description: ticketDescription,
           buttonLabel: ticketButtonLabel,
@@ -862,27 +862,37 @@ export default function Home() {
 
                       <div className="space-y-4 pt-2">
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Ticket Panel Channel ID</label>
-                          <input 
-                            type="text" 
-                            placeholder="e.g., 123456789012345678"
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Panel Channel</label>
+                          <select
                             value={ticketPanelChannelId}
                             onChange={(e) => setTicketPanelChannelId(e.target.value)}
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                          />
+                          >
+                            <option value="">Select a channel...</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
                           <p className="text-[10px] text-zinc-500">The public channel where the &apos;Create Ticket&apos; button will be deployed.</p>
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Ticket Category ID</label>
-                          <input 
-                            type="text" 
-                            placeholder="e.g., 987654321098765432"
-                            value={ticketCategoryId}
-                            onChange={(e) => setTicketCategoryId(e.target.value)}
+                          <label className="text-xs font-semibold text-zinc-300">Target Ticket Log Channel</label>
+                          <select
+                            value={ticketTargetChannelId}
+                            onChange={(e) => setTicketTargetChannelId(e.target.value)}
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                          />
-                          <p className="text-[10px] text-zinc-500">The category where private ticket channels will be generated.</p>
+                          >
+                            <option value="">Select a channel...</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[10px] text-zinc-500">The single channel where all tickets (private threads) will be generated.</p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">

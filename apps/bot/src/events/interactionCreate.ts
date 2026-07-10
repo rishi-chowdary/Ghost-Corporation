@@ -1,4 +1,4 @@
-import { Interaction, GuildMember } from "discord.js";
+import { Interaction, GuildMember, ChannelType, EmbedBuilder } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
 import { GhostClient } from "../client";
@@ -63,12 +63,93 @@ async function handleVerificationButton(interaction: any): Promise<void> {
   }
 }
 
+/**
+ * Handles clicks on the "Create Ticket" button.
+ */
+async function handleTicketButton(interaction: any): Promise<void> {
+  const guildId = interaction.guildId;
+  const guild = interaction.guild;
+  if (!guildId || !guild) return;
+
+  try {
+    await interaction.deferReply({ ephemeral: true });
+
+    const dbGuild = await Guild.findOne({ guildId });
+    const config = dbGuild?.ticketConfig;
+
+    if (!config || !config.enabled || !config.ticketTargetChannelId) {
+      await interaction.editReply(
+        "⚠️ **The ticket system is currently not active or fully configured.**\n" +
+        "Please ask a server administrator to complete the settings in the web dashboard."
+      );
+      return;
+    }
+
+    const member = interaction.member as GuildMember;
+    if (!member) {
+      await interaction.editReply("❌ Failed to resolve your server member details.");
+      return;
+    }
+
+    // Fetch the target log/thread channel
+    const targetChannel = await guild.channels.fetch(config.ticketTargetChannelId);
+    if (!targetChannel || targetChannel.type !== ChannelType.GuildText) {
+      await interaction.editReply("❌ The configured ticket channel is invalid or not a text channel.");
+      return;
+    }
+
+    // Create a private thread for the ticket
+    const ticketThreadName = `Ticket: ${interaction.user.username} (${interaction.user.id})`;
+    const ticketThread = await targetChannel.threads.create({
+      name: ticketThreadName,
+      autoArchiveDuration: 10080, // 1 week
+      type: ChannelType.PrivateThread,
+      invitable: false,
+      reason: `Ticket created by ${interaction.user.tag}`
+    });
+
+    // Add the user to the private thread
+    await ticketThread.members.add(interaction.user.id);
+
+    // Send a welcome message in the new private thread
+    const welcomeEmbed = new EmbedBuilder()
+      .setTitle("🎫 Support Ticket Created")
+      .setDescription(`Welcome, <@${interaction.user.id}>! Please describe your issue or inquiry, and a staff member will assist you shortly.`)
+      .setColor(0x10b981) // Emerald green
+      .setTimestamp();
+      
+    await ticketThread.send({
+      content: `<@${interaction.user.id}>`,
+      embeds: [welcomeEmbed]
+    });
+
+    // Reply to the user ephemerally
+    await interaction.editReply(
+      `✅ **Ticket Created!**\n` +
+      `Your private support ticket has been created here: <#${ticketThread.id}>`
+    );
+
+  } catch (error: any) {
+    logger.error(
+      { error, userId: interaction.user.id, guildId },
+      "Error processing create ticket button click"
+    );
+    await interaction.editReply(
+      "❌ An unexpected error occurred while creating your ticket. Please try again later or contact an administrator."
+    );
+  }
+}
+
 export async function handleInteraction(interaction: Interaction) {
   // Handle button interactions
   if (interaction.isButton()) {
     if (interaction.customId === "verify_user") {
       await handleVerificationButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling verification button click");
+      });
+    } else if (interaction.customId === "create_ticket") {
+      await handleTicketButton(interaction).catch((err) => {
+        logger.error({ err }, "Failed handling ticket button click");
       });
     }
     return;

@@ -73,6 +73,14 @@ export interface IGuild extends Document {
     description: string;
     buttonLabel: string;
   };
+  ticketConfig?: {
+    enabled: boolean;
+    panelChannelId: string;
+    ticketTargetChannelId: string;
+    title: string;
+    description: string;
+    buttonLabel: string;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -159,6 +167,14 @@ const GuildSchema = new Schema<IGuild>(
       title: { type: String, default: "Server Verification Required" },
       description: { type: String, default: "Click the button below to verify your account and gain access to the server." },
       buttonLabel: { type: String, default: "Verify" },
+    },
+    ticketConfig: {
+      enabled: { type: Boolean, default: false },
+      panelChannelId: { type: String, default: "" },
+      ticketTargetChannelId: { type: String, default: "" },
+      title: { type: String, default: "Support Tickets" },
+      description: { type: String, default: "Click the button below to open a private support ticket." },
+      buttonLabel: { type: String, default: "Create Ticket" },
     },
   },
   { timestamps: true }
