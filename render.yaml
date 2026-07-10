@@ -1,5 +1,5 @@
 services:
-  - type: worker
+  - type: web
     name: ghost-bot
     env: node
     # Since this is a monorepo, we install all dependencies at root, then build the bot

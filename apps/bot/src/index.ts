@@ -4,6 +4,7 @@ import { connectDatabase, connectRedis } from "@ghost-corp/database";
 import { initYoutubeTracker } from "./services/youtubeService";
 import dotenv from "dotenv";
 import path from "path";
+import http from "http";
 
 // Load configuration variables
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
@@ -39,6 +40,16 @@ async function start() {
         `Discord Gateway session established. Ready as: ${client.user?.tag || "Ghost Client"}`
       );
       initYoutubeTracker(client);
+    });
+
+    // Dummy HTTP Server for Render free tier health checks
+    const PORT = process.env.PORT || 3001;
+    http.createServer((req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.write("Ghost Bot is healthy and running!\n");
+      res.end();
+    }).listen(PORT, () => {
+      logger.info(`HTTP health check server running on port ${PORT}`);
     });
 
     if (!DISCORD_TOKEN || DISCORD_TOKEN === "your_bot_token_here") {
