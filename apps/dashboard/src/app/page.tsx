@@ -110,6 +110,16 @@ export default function Home() {
   const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [exeWhitelist, setExeWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [commandWhitelist, setCommandWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  
+  // Ghost Shield Config States
+  const [shieldSecurityLevel, setShieldSecurityLevel] = useState<"LOW" | "MEDIUM" | "HIGH" | "MILITARY">("MEDIUM");
+  const [shieldAntiSpam, setShieldAntiSpam] = useState(true);
+  const [shieldAntiInvite, setShieldAntiInvite] = useState(true);
+  const [shieldAntiLink, setShieldAntiLink] = useState(true);
+  const [shieldAntiNuke, setShieldAntiNuke] = useState(true);
+  const [shieldError, setShieldError] = useState("");
+  const [shieldSuccess, setShieldSuccess] = useState("");
+  const [isShieldSubmit, setIsShieldSubmit] = useState(false);
   const [isLoadingWhitelist, setIsLoadingWhitelist] = useState(true);
   const [generalInput, setGeneralInput] = useState("");
   const [linkInput, setLinkInput] = useState("");
@@ -151,6 +161,7 @@ export default function Home() {
           fetchWelcome();
           fetchGuildInfo();
           fetchWhitelists();
+          fetchShield();
         } else {
           setIsAuthenticated(false);
           await checkAdminExists();
@@ -201,6 +212,7 @@ export default function Home() {
           fetchWelcome();
           fetchGuildInfo();
           fetchWhitelists();
+          fetchShield();
         }, 1000);
       } else {
         setAuthError(data.error || "Authentication failed. Access denied.");
@@ -237,6 +249,7 @@ export default function Home() {
           fetchWelcome();
           fetchGuildInfo();
           fetchWhitelists();
+          fetchShield();
         }, 1000);
       } else {
         setAuthError(data.error || "Failed to create administrator account.");
@@ -245,6 +258,60 @@ export default function Home() {
       setAuthError("Interface connection timeout.");
     } finally {
       setAuthFormSubmitting(false);
+    }
+  };
+
+  const fetchShield = async () => {
+    try {
+      const res = await fetch(`/api/shield?guildId=${MOCK_GUILD_ID}`);
+      if (res.ok) {
+        const data = await res.json();
+        setShieldSecurityLevel(data.securityLevel || "MEDIUM");
+        if (data.config) {
+          setShieldAntiSpam(data.config.antiSpam ?? true);
+          setShieldAntiInvite(data.config.antiInvite ?? true);
+          setShieldAntiLink(data.config.antiLink ?? true);
+          setShieldAntiNuke(data.config.antiNuke ?? true);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch shield config:", err);
+    }
+  };
+
+  const handleSaveShield = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setShieldError("");
+    setShieldSuccess("");
+    setIsShieldSubmit(true);
+
+    try {
+      const res = await fetch("/api/shield", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          securityLevel: shieldSecurityLevel,
+          config: {
+            antiSpam: shieldAntiSpam,
+            antiInvite: shieldAntiInvite,
+            antiLink: shieldAntiLink,
+            antiNuke: shieldAntiNuke,
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setShieldSuccess("Shield configuration actively deployed!");
+        setTimeout(() => setShieldSuccess(""), 3000);
+      } else {
+        setShieldError(data.error || "Failed to save shield configuration.");
+      }
+    } catch (err) {
+      setShieldError("Connection lost while attempting to deploy.");
+    } finally {
+      setIsShieldSubmit(false);
     }
   };
 
@@ -878,6 +945,17 @@ export default function Home() {
             {/* TAB CONTENT: GHOST SHIELD */}
             {activeTab === "shield" && (
               <div className="space-y-6">
+                {shieldError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {shieldError}
+                  </div>
+                )}
+                {shieldSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {shieldSuccess}
+                  </div>
+                )}
+                
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="p-5 rounded-xl border border-white/5 bg-white/5">
                     <h3 className="font-bold text-white flex items-center gap-2">
@@ -885,18 +963,19 @@ export default function Home() {
                       <span>Security Mode</span>
                     </h3>
                     <p className="text-xs text-zinc-400 mt-2">Configure aggressive auto-response actions for malicious scripts and mass logins.</p>
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4 flex gap-2 flex-wrap">
                       {["LOW", "MEDIUM", "HIGH", "MILITARY"].map((lvl) => (
-                        <span
+                        <button
                           key={lvl}
-                          className={`px-3 py-1 rounded text-xs font-bold ${
-                            lvl === "MILITARY"
+                          onClick={() => setShieldSecurityLevel(lvl as any)}
+                          className={`px-3 py-1 rounded text-xs font-bold transition-colors ${
+                            shieldSecurityLevel === lvl
                               ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                              : "bg-white/5 text-zinc-500"
+                              : "bg-white/5 text-zinc-500 hover:text-white"
                           }`}
                         >
                           {lvl}
-                        </span>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -906,12 +985,44 @@ export default function Home() {
                       <Zap className="h-4 w-4 text-amber-500" />
                       <span>Active Systems</span>
                     </h3>
-                    <div className="mt-3 space-y-2 text-xs text-zinc-300">
-                      <div className="flex justify-between"><span>Anti-Spam Filter</span><span className="text-emerald-400">ENABLED</span></div>
-                      <div className="flex justify-between"><span>Mass Invite Blocker</span><span className="text-emerald-400">ENABLED</span></div>
-                      <div className="flex justify-between"><span>Mass-Nuke Protection</span><span className="text-emerald-400">ENABLED</span></div>
+                    <div className="mt-3 space-y-3 text-xs text-zinc-300">
+                      <div className="flex justify-between items-center">
+                        <span>Anti-Spam Filter</span>
+                        <button onClick={() => setShieldAntiSpam(!shieldAntiSpam)} className={`px-2 py-1 rounded font-bold ${shieldAntiSpam ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                          {shieldAntiSpam ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Anti-Invite Blocker</span>
+                        <button onClick={() => setShieldAntiInvite(!shieldAntiInvite)} className={`px-2 py-1 rounded font-bold ${shieldAntiInvite ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                          {shieldAntiInvite ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Anti-Link Blocker</span>
+                        <button onClick={() => setShieldAntiLink(!shieldAntiLink)} className={`px-2 py-1 rounded font-bold ${shieldAntiLink ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                          {shieldAntiLink ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Mass-Nuke Protection</span>
+                        <button onClick={() => setShieldAntiNuke(!shieldAntiNuke)} className={`px-2 py-1 rounded font-bold ${shieldAntiNuke ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                          {shieldAntiNuke ? "ENABLED" : "DISABLED"}
+                        </button>
+                      </div>
                     </div>
                   </div>
+                </div>
+
+                <div className="pt-4 flex justify-end">
+                  <button
+                    onClick={handleSaveShield}
+                    disabled={isShieldSubmit}
+                    className="px-6 py-2 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {isShieldSubmit ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    Deploy Security Profile
+                  </button>
                 </div>
               </div>
             )}

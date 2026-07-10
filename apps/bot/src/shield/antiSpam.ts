@@ -40,10 +40,14 @@ export async function handleAntiSpam(message: Message): Promise<boolean> {
       );
       setTimeout(() => warnMsg.delete().catch(() => {}), 6000);
 
-      // Auto 10-minute timeout for sending executables
+      // Penalty escalation based on Security Mode
       const member = await guild.members.fetch(userId).catch(() => null);
       if (member && member.moderatable) {
-        await member.timeout(10 * 60 * 1000, "Ghost Shield: Executable/APK file upload block (Anti-Token Grabber)").catch(() => {});
+        if (dbGuild.securityLevel === "MILITARY") {
+          await member.ban({ reason: "Ghost Shield: Executable/APK file upload block in MILITARY mode (Token Grabber prevention)" }).catch(() => {});
+        } else {
+          await member.timeout(10 * 60 * 1000, "Ghost Shield: Executable/APK file upload block (Anti-Token Grabber)").catch(() => {});
+        }
       }
 
       await logSecurityEvent(guildId, userId, "Malware Attachment Blocked: Executable/APK blocked", {
@@ -96,10 +100,14 @@ export async function handleAntiSpam(message: Message): Promise<boolean> {
       );
       setTimeout(() => warnMsg.delete().catch(() => {}), 6000);
 
-      // Auto 1-hour timeout for suspected token grabbers
+      // Penalty escalation based on Security Mode
       const member = await guild.members.fetch(userId).catch(() => null);
       if (member && member.moderatable) {
-        await member.timeout(60 * 60 * 1000, "Ghost Shield: Suspected Token Grabber/Phishing Link post").catch(() => {});
+        if (dbGuild.securityLevel === "MILITARY") {
+          await member.ban({ reason: "Ghost Shield: Suspected Token Grabber/Phishing Link post in MILITARY mode" }).catch(() => {});
+        } else {
+          await member.timeout(60 * 60 * 1000, "Ghost Shield: Suspected Token Grabber/Phishing Link post").catch(() => {});
+        }
       }
 
       await logSecurityEvent(guildId, userId, "Token Grabber / Phishing Link Blocked", {
