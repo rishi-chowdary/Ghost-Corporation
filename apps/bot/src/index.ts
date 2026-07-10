@@ -35,11 +35,47 @@ async function start() {
     await client.loadEvents();
     await client.loadCommands();
 
-    client.once("ready", () => {
+    client.once("ready", async () => {
       logger.info(
         `Discord Gateway session established. Ready as: ${client.user?.tag || "Ghost Client"}`
       );
       initYoutubeTracker(client);
+      
+      // Load Music Player
+      try {
+        const { initMusicPlayer } = require("./music/player");
+        const player = await initMusicPlayer(client);
+        
+        // 24/7 Music Setup
+        const { Guild } = require("@ghost-corp/database");
+        const guilds = await Guild.find({ "musicConfig.enabled": true });
+        
+        for (const dbGuild of guilds) {
+          if (dbGuild.musicConfig?.voiceChannelId) {
+            try {
+              const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
+              if (guild) {
+                const channel = await guild.channels.fetch(dbGuild.musicConfig.voiceChannelId).catch(() => null);
+                if (channel && channel.isVoiceBased()) {
+                  // Connect to the voice channel for 24/7 mode
+                  const queue = player.nodes.create(guild, {
+                    selfDeaf: true,
+                    leaveOnEmpty: false,
+                    leaveOnEnd: false,
+                    leaveOnStop: false,
+                  });
+                  await queue.connect(channel);
+                  logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
+                }
+              }
+            } catch (err) {
+              logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channel");
+            }
+          }
+        }
+      } catch (err) {
+        logger.error({ err }, "Failed to initialize music player on startup");
+      }
     });
 
     // Dummy HTTP Server for Render free tier health checks

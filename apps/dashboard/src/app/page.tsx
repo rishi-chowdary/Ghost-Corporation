@@ -22,6 +22,7 @@ import {
   Trash2,
   Plus,
   Volume2,
+  Music,
 } from "lucide-react";
 
 // Default guild ID used for preview configuration
@@ -39,7 +40,7 @@ const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome">("shield");
+  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "music">("shield");
   const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
   const [simSteps, setSimSteps] = useState<string[]>([]);
   const [threatScore, setThreatScore] = useState<number>(0);
@@ -105,6 +106,13 @@ export default function Home() {
   const [welcomeSuccess, setWelcomeSuccess] = useState("");
   const [isWelcomeSubmit, setIsWelcomeSubmit] = useState(false);
 
+  // Music Config States
+  const [musicEnabled, setMusicEnabled] = useState(false);
+  const [musicVoiceChannelId, setMusicVoiceChannelId] = useState("");
+  const [musicError, setMusicError] = useState("");
+  const [musicSuccess, setMusicSuccess] = useState("");
+  const [isMusicSubmit, setIsMusicSubmit] = useState(false);
+
   // Whitelists Tab States
   const [generalWhitelist, setGeneralWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
@@ -162,6 +170,7 @@ export default function Home() {
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
+          fetchMusic();
         } else {
           setIsAuthenticated(false);
           await checkAdminExists();
@@ -213,6 +222,7 @@ export default function Home() {
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
+          fetchMusic();
         }, 1000);
       } else {
         setAuthError(data.error || "Authentication failed. Access denied.");
@@ -323,6 +333,50 @@ export default function Home() {
       await checkAdminExists();
     } catch (err) {
       alert("Failed to terminate session safely.");
+    }
+  };
+
+  const fetchMusic = async () => {
+    try {
+      const res = await fetch(`/api/music?guildId=${MOCK_GUILD_ID}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMusicEnabled(data.config?.enabled || false);
+        setMusicVoiceChannelId(data.config?.voiceChannelId || "");
+      }
+    } catch (err) {
+      console.error("Failed to fetch music config:", err);
+    }
+  };
+
+  const handleSaveMusic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMusicError("");
+    setMusicSuccess("");
+    setIsMusicSubmit(true);
+
+    try {
+      const res = await fetch("/api/music", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          enabled: musicEnabled,
+          voiceChannelId: musicVoiceChannelId,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setMusicSuccess("Music configuration deployed successfully!");
+        setTimeout(() => setMusicSuccess(""), 3000);
+      } else {
+        setMusicError(data.error || "Failed to save music configuration.");
+      }
+    } catch (err) {
+      setMusicError("Interface connection timeout.");
+    } finally {
+      setIsMusicSubmit(false);
     }
   };
 
@@ -919,6 +973,7 @@ export default function Home() {
                 { id: "mod", label: "Moderation", icon: Hammer },
                 { id: "tickets", label: "Tickets", icon: Ticket },
                 { id: "youtube", label: "YouTube Sync", icon: YoutubeIcon },
+                { id: "music", label: "Music 24/7", icon: Music },
                 { id: "verification", label: "Verification Gate", icon: UserCheck },
                 { id: "welcome", label: "Welcome", icon: Sparkles },
                 { id: "whitelists", label: "Whitelists", icon: Users },
@@ -1887,6 +1942,83 @@ export default function Home() {
                         </div>
                       </div>
                     </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: MUSIC */}
+            {activeTab === "music" && (
+              <div className="space-y-8">
+                {musicError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {musicError}
+                  </div>
+                )}
+                {musicSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {musicSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-8 lg:grid-cols-12">
+                  <div className="lg:col-span-7 space-y-5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Music size={18} className="text-emerald-400" />
+                      24/7 Music Core
+                    </h3>
+                    
+                    <form onSubmit={handleSaveMusic} className="space-y-4 p-5 rounded-xl border border-white/5 bg-white/5">
+                      <div className="flex items-center justify-between pb-4 border-b border-white/5">
+                        <div>
+                          <label className="text-sm font-bold text-white">Enable 24/7 Music</label>
+                          <p className="text-xs text-zinc-400">Bot will sit in the designated channel 24/7 and play music from links or names.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMusicEnabled(!musicEnabled)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                            musicEnabled ? "bg-emerald-500" : "bg-zinc-600"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                              musicEnabled ? "translate-x-6" : "translate-x-1"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Target Voice Channel</label>
+                          <select
+                            value={musicVoiceChannelId}
+                            onChange={(e) => setMusicVoiceChannelId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          >
+                            <option value="">Select a voice channel</option>
+                            {guildChannels
+                              .map((ch) => (
+                                <option key={ch.id} value={ch.id}>
+                                  # {ch.name}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={isMusicSubmit}
+                          className="px-6 py-2 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-colors flex items-center gap-2 disabled:opacity-50"
+                        >
+                          {isMusicSubmit ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                          Deploy Setup
+                        </button>
+                      </div>
+                    </form>
                   </div>
                 </div>
               </div>

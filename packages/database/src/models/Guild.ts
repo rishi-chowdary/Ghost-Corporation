@@ -95,9 +95,13 @@ export interface IGuild extends Document {
     channelId: string;
     title: string;
     description: string;
-    imageUrl: string;
-    thumbnailUrl: string;
-    withMemberCount: boolean;
+    imageUrl?: string;
+    thumbnailUrl?: string;
+    withMemberCount?: boolean;
+  };
+  musicConfig?: {
+    enabled: boolean;
+    voiceChannelId: string;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -211,6 +215,10 @@ const GuildSchema = new Schema<IGuild>(
       imageUrl: { type: String, default: "" },
       thumbnailUrl: { type: String, default: "" },
       withMemberCount: { type: Boolean, default: true },
+    },
+    musicConfig: {
+      enabled: { type: Boolean, default: false },
+      voiceChannelId: { type: String, default: "" },
     },
   },
   { timestamps: true }
