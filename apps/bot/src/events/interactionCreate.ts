@@ -159,6 +159,20 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
       return;
     }
     
+    const isCreator = interaction.channel.name.includes(`(${interaction.user.id})`);
+    
+    let isWhitelisted = false;
+    if (interaction.guildId) {
+      const dbGuild = await Guild.findOne({ guildId: interaction.guildId }).lean();
+      const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
+      isWhitelisted = commandWhitelist.includes(interaction.user.id);
+    }
+    
+    if (!isCreator && !isWhitelisted) {
+      await interaction.reply({ content: "🚫 **Access Denied** — Only the ticket creator or authorized staff can close this ticket.", ephemeral: true });
+      return;
+    }
+
     await interaction.reply({ content: `🔒 Ticket is being closed by <@${interaction.user.id}>...` });
     
     // Lock and archive the thread
