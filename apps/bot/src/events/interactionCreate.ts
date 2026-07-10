@@ -1,4 +1,4 @@
-import { Interaction, GuildMember, ChannelType, EmbedBuilder } from "discord.js";
+import { Interaction, GuildMember, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
 import { GhostClient } from "../client";
@@ -118,9 +118,18 @@ async function handleTicketButton(interaction: any): Promise<void> {
       .setColor(0x10b981) // Emerald green
       .setTimestamp();
       
+    const closeButton = new ButtonBuilder()
+      .setCustomId("close_ticket")
+      .setLabel("Close Ticket")
+      .setStyle(ButtonStyle.Danger)
+      .setEmoji("🔒");
+
+    const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton);
+
     await ticketThread.send({
       content: `<@${interaction.user.id}>`,
-      embeds: [welcomeEmbed]
+      embeds: [welcomeEmbed],
+      components: [actionRow]
     });
 
     // Reply to the user ephemerally
@@ -140,6 +149,29 @@ async function handleTicketButton(interaction: any): Promise<void> {
   }
 }
 
+/**
+ * Handles clicks on the "Close Ticket" button.
+ */
+async function handleCloseTicketButton(interaction: any): Promise<void> {
+  try {
+    if (!interaction.channel?.isThread()) {
+      await interaction.reply({ content: "❌ This button can only be used in ticket threads.", ephemeral: true });
+      return;
+    }
+    
+    await interaction.reply({ content: `🔒 Ticket is being closed by <@${interaction.user.id}>...` });
+    
+    // Lock and archive the thread
+    await interaction.channel.setLocked(true, `Closed by ${interaction.user.tag}`);
+    await interaction.channel.setArchived(true, `Closed by ${interaction.user.tag}`);
+  } catch (error: any) {
+    logger.error({ error }, "Error processing close ticket button click");
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "❌ Failed to close the ticket.", ephemeral: true });
+    }
+  }
+}
+
 export async function handleInteraction(interaction: Interaction) {
   // Handle button interactions
   if (interaction.isButton()) {
@@ -150,6 +182,10 @@ export async function handleInteraction(interaction: Interaction) {
     } else if (interaction.customId === "create_ticket") {
       await handleTicketButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling ticket button click");
+      });
+    } else if (interaction.customId === "close_ticket") {
+      await handleCloseTicketButton(interaction).catch((err) => {
+        logger.error({ err }, "Failed handling close ticket button click");
       });
     }
     return;
