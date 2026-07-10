@@ -10,8 +10,14 @@ export async function initMusicPlayer(client: any) {
 
   player = new Player(client);
 
-  // Load all standard extractors (YouTube, Spotify, Soundcloud, Apple Music, etc.)
+  // Load standard extractors first
   await player.extractors.loadMulti(DefaultExtractors);
+  
+  // Use YoutubeiExtractor for better IP block resistance and bypass
+  const { YoutubeiExtractor } = require("discord-player-youtubei");
+  if (YoutubeiExtractor) {
+    await player.extractors.register(YoutubeiExtractor, {});
+  }
 
   // Set up event listeners for music playback
   player.events.on("playerStart", (queue: any, track: any) => {

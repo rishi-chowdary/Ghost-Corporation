@@ -3,7 +3,7 @@ import {
   GuildMember,
   SlashCommandBuilder,
 } from "discord.js";
-import { useMainPlayer } from "discord-player";
+import { useMainPlayer, QueryType } from "discord-player";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
 
@@ -25,7 +25,16 @@ export const playCommand: BotCommand = {
       return;
     }
 
-    const query = interaction.options.getString("query", true);
+    let query = interaction.options.getString("query", true);
+    
+    // Clean YouTube URLs of tracking parameters which break the extractors
+    if (query.includes("youtu.be") || query.includes("youtube.com")) {
+      query = query.replace(/\?si=[a-zA-Z0-9_-]+(&|$)/, "");
+      query = query.replace(/&si=[a-zA-Z0-9_-]+(&|$)/, "&");
+      if (query.endsWith("&") || query.endsWith("?")) {
+        query = query.slice(0, -1);
+      }
+    }
     const member = interaction.member as GuildMember;
     const channel = member.voice.channel;
 
@@ -37,8 +46,11 @@ export const playCommand: BotCommand = {
     await interaction.deferReply();
 
     try {
+      const isUrl = query.startsWith("http://") || query.startsWith("https://");
+      
       const searchResult = await player.search(query, {
         requestedBy: interaction.user,
+        searchEngine: isUrl ? QueryType.AUTO : QueryType.SPOTIFY_SEARCH,
       });
 
       if (!searchResult.hasTracks()) {
