@@ -80,6 +80,13 @@ export default function Home() {
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
   const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
+  const [ticketColor, setTicketColor] = useState("#10b981");
+  const [ticketImageUrl, setTicketImageUrl] = useState("");
+  const [ticketThumbnailUrl, setTicketThumbnailUrl] = useState("");
+  const [ticketFooterText, setTicketFooterText] = useState("");
+  const [ticketFooterIconUrl, setTicketFooterIconUrl] = useState("");
+  const [ticketAuthorName, setTicketAuthorName] = useState("");
+  const [ticketAuthorIconUrl, setTicketAuthorIconUrl] = useState("");
   const [ticketError, setTicketError] = useState("");
   const [ticketSuccess, setTicketSuccess] = useState("");
   const [isTicketSubmit, setIsTicketSubmit] = useState(false);
@@ -318,6 +325,13 @@ export default function Home() {
         setTicketTitle(data.config.title || "Support Tickets");
         setTicketDescription(data.config.description || "Click the button below to open a private support ticket.");
         setTicketButtonLabel(data.config.buttonLabel || "Create Ticket");
+        setTicketColor(data.config.color || "#10b981");
+        setTicketImageUrl(data.config.imageUrl || "");
+        setTicketThumbnailUrl(data.config.thumbnailUrl || "");
+        setTicketFooterText(data.config.footerText || "");
+        setTicketFooterIconUrl(data.config.footerIconUrl || "");
+        setTicketAuthorName(data.config.authorName || "");
+        setTicketAuthorIconUrl(data.config.authorIconUrl || "");
       }
     } catch (err) {
       console.error("Failed to fetch tickets config:", err);
@@ -422,6 +436,13 @@ export default function Home() {
           title: ticketTitle,
           description: ticketDescription,
           buttonLabel: ticketButtonLabel,
+          color: ticketColor,
+          imageUrl: ticketImageUrl,
+          thumbnailUrl: ticketThumbnailUrl,
+          footerText: ticketFooterText,
+          footerIconUrl: ticketFooterIconUrl,
+          authorName: ticketAuthorName,
+          authorIconUrl: ticketAuthorIconUrl,
         }),
       });
 
@@ -1003,6 +1024,91 @@ export default function Home() {
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 resize-none"
                           />
                         </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Embed Color (Hex)</label>
+                            <div className="flex gap-2">
+                              <input 
+                                type="color" 
+                                value={ticketColor.startsWith('#') ? ticketColor : `#${ticketColor}`}
+                                onChange={(e) => setTicketColor(e.target.value)}
+                                className="w-10 h-10 rounded-lg cursor-pointer bg-black/50 border border-white/10 p-0.5"
+                              />
+                              <input 
+                                type="text" 
+                                value={ticketColor}
+                                onChange={(e) => setTicketColor(e.target.value)}
+                                className="flex-1 bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Thumbnail URL</label>
+                            <input 
+                              type="text" 
+                              placeholder="https://..."
+                              value={ticketThumbnailUrl}
+                              onChange={(e) => setTicketThumbnailUrl(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Large Image URL</label>
+                          <input 
+                            type="text" 
+                            placeholder="https://..."
+                            value={ticketImageUrl}
+                            onChange={(e) => setTicketImageUrl(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Author Name</label>
+                            <input 
+                              type="text" 
+                              value={ticketAuthorName}
+                              onChange={(e) => setTicketAuthorName(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Author Icon URL</label>
+                            <input 
+                              type="text" 
+                              placeholder="https://..."
+                              value={ticketAuthorIconUrl}
+                              onChange={(e) => setTicketAuthorIconUrl(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Footer Text</label>
+                            <input 
+                              type="text" 
+                              value={ticketFooterText}
+                              onChange={(e) => setTicketFooterText(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Footer Icon URL</label>
+                            <input 
+                              type="text" 
+                              placeholder="https://..."
+                              value={ticketFooterIconUrl}
+                              onChange={(e) => setTicketFooterIconUrl(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div className="pt-4 flex justify-end">
@@ -1021,15 +1127,55 @@ export default function Home() {
                   <div className="lg:col-span-5 space-y-4">
                     <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Discord Preview</h4>
                     <div className="p-4 rounded-xl bg-[#313338] border border-[#1e1f22] shadow-2xl relative overflow-hidden">
-                      <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                      <div className="pl-3">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="font-bold text-white text-sm">{ticketTitle || "Support Tickets"}</span>
+                      <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: ticketColor || "#10b981" }}></div>
+                      <div className="pl-3 space-y-3">
+                        
+                        {/* Author */}
+                        {(ticketAuthorName || ticketAuthorIconUrl) && (
+                          <div className="flex items-center gap-2">
+                            {ticketAuthorIconUrl && (
+                              <img src={ticketAuthorIconUrl} alt="Author Icon" className="w-6 h-6 rounded-full object-cover" />
+                            )}
+                            {ticketAuthorName && <span className="text-sm font-semibold text-white">{ticketAuthorName}</span>}
+                          </div>
+                        )}
+
+                        <div className="flex gap-4">
+                          <div className="flex-1 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-white text-base">{ticketTitle || "Support Tickets"}</span>
+                            </div>
+                            <p className="text-sm text-[#dbdee1] whitespace-pre-wrap leading-snug">
+                              {ticketDescription || "Click the button below to open a private support ticket."}
+                            </p>
+                          </div>
+                          
+                          {/* Thumbnail */}
+                          {ticketThumbnailUrl && (
+                            <div className="shrink-0">
+                              <img src={ticketThumbnailUrl} alt="Thumbnail" className="w-20 h-20 rounded-lg object-cover" />
+                            </div>
+                          )}
                         </div>
-                        <p className="text-sm text-[#dbdee1] whitespace-pre-wrap leading-snug">
-                          {ticketDescription || "Click the button below to open a private support ticket."}
-                        </p>
-                        <div className="mt-4">
+
+                        {/* Large Image */}
+                        {ticketImageUrl && (
+                          <div className="mt-2 rounded-lg overflow-hidden border border-[#1e1f22]">
+                            <img src={ticketImageUrl} alt="Embed Image" className="w-full max-h-64 object-cover" />
+                          </div>
+                        )}
+
+                        {/* Footer */}
+                        {(ticketFooterText || ticketFooterIconUrl) && (
+                          <div className="flex items-center gap-2 mt-2 pt-2 text-xs text-zinc-400">
+                            {ticketFooterIconUrl && (
+                              <img src={ticketFooterIconUrl} alt="Footer Icon" className="w-5 h-5 rounded-full object-cover" />
+                            )}
+                            {ticketFooterText && <span>{ticketFooterText}</span>}
+                          </div>
+                        )}
+
+                        <div className="mt-4 pt-2">
                           <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
                             🎫 {ticketButtonLabel || "Create Ticket"}
                           </button>

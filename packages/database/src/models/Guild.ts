@@ -80,6 +80,13 @@ export interface IGuild extends Document {
     title: string;
     description: string;
     buttonLabel: string;
+    color?: string;
+    imageUrl?: string;
+    thumbnailUrl?: string;
+    footerText?: string;
+    footerIconUrl?: string;
+    authorName?: string;
+    authorIconUrl?: string;
   };
   globalEmbedColor?: string;
   welcomeConfig?: {
@@ -185,6 +192,13 @@ const GuildSchema = new Schema<IGuild>(
       title: { type: String, default: "Support Tickets" },
       description: { type: String, default: "Click the button below to open a private support ticket." },
       buttonLabel: { type: String, default: "Create Ticket" },
+      color: { type: String, default: "#5865F2" },
+      imageUrl: { type: String, default: "" },
+      thumbnailUrl: { type: String, default: "" },
+      footerText: { type: String, default: "" },
+      footerIconUrl: { type: String, default: "" },
+      authorName: { type: String, default: "" },
+      authorIconUrl: { type: String, default: "" },
     },
     globalEmbedColor: { type: String, default: "#5865F2" },
     welcomeConfig: {

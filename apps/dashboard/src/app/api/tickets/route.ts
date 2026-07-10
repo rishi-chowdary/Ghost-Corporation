@@ -37,6 +37,13 @@ export async function GET(req: NextRequest) {
       title: "Support Tickets",
       description: "Click the button below to open a private support ticket.",
       buttonLabel: "Create Ticket",
+      color: "#10b981",
+      imageUrl: "",
+      thumbnailUrl: "",
+      footerText: "",
+      footerIconUrl: "",
+      authorName: "",
+      authorIconUrl: "",
     };
 
     return NextResponse.json({ config });
@@ -58,7 +65,11 @@ export async function POST(req: NextRequest) {
     await ensureDatabase();
 
     const body = await req.json();
-    const { guildId, enabled, panelChannelId, ticketTargetChannelId, title, description, buttonLabel } = body;
+    const { 
+      guildId, enabled, panelChannelId, ticketTargetChannelId, 
+      title, description, buttonLabel,
+      color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl
+    } = body;
 
     if (!guildId) {
       return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
@@ -87,7 +98,11 @@ export async function POST(req: NextRequest) {
             {
               title: title || "Support Tickets",
               description: description || "Click the button below to open a private support ticket.",
-              color: 0x10b981, // Emerald green
+              color: color ? parseInt(color.replace(/^#/, ''), 16) : 0x10b981,
+              ...(imageUrl ? { image: { url: imageUrl } } : {}),
+              ...(thumbnailUrl ? { thumbnail: { url: thumbnailUrl } } : {}),
+              ...(footerText ? { footer: { text: footerText, icon_url: footerIconUrl || undefined } } : {}),
+              ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
             }
           ],
           components: [
@@ -124,6 +139,13 @@ export async function POST(req: NextRequest) {
       title: title || "Support Tickets",
       description: description || "Click the button below to open a private support ticket.",
       buttonLabel: buttonLabel || "Create Ticket",
+      color: color || "#10b981",
+      imageUrl: imageUrl || "",
+      thumbnailUrl: thumbnailUrl || "",
+      footerText: footerText || "",
+      footerIconUrl: footerIconUrl || "",
+      authorName: authorName || "",
+      authorIconUrl: authorIconUrl || "",
     };
 
     await dbGuild.save();
