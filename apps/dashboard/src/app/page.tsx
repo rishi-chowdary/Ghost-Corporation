@@ -73,6 +73,17 @@ export default function Home() {
   const [verifySuccess, setVerifySuccess] = useState("");
   const [isVerifyingSubmit, setIsVerifyingSubmit] = useState(false);
 
+  // Ticket Config States
+  const [ticketEnabled, setTicketEnabled] = useState(false);
+  const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
+  const [ticketCategoryId, setTicketCategoryId] = useState("");
+  const [ticketTitle, setTicketTitle] = useState("Support Tickets");
+  const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
+  const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
+  const [ticketError, setTicketError] = useState("");
+  const [ticketSuccess, setTicketSuccess] = useState("");
+  const [isTicketSubmit, setIsTicketSubmit] = useState(false);
+
   // Whitelists Tab States
   const [generalWhitelist, setGeneralWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
@@ -115,6 +126,7 @@ export default function Home() {
           // Run API fetches once authenticated
           fetchFeeds();
           fetchVerification();
+          fetchTickets();
           fetchGuildInfo();
           fetchWhitelists();
         } else {
@@ -263,21 +275,34 @@ export default function Home() {
   const fetchVerification = async () => {
     try {
       const res = await fetch(`/api/verification?guildId=${MOCK_GUILD_ID}`);
-      if (res.status === 401) {
-        setIsAuthenticated(false);
-        return;
-      }
       const data = await res.json();
       if (data.config) {
         setVerifyEnabled(data.config.enabled);
-        setVerifyChannelId(data.config.channelId);
-        setVerifyRoleId(data.config.roleId);
-        setVerifyTitle(data.config.title);
-        setVerifyDescription(data.config.description);
-        setVerifyButtonLabel(data.config.buttonLabel);
+        setVerifyChannelId(data.config.channelId || "");
+        setVerifyRoleId(data.config.roleId || "");
+        setVerifyTitle(data.config.title || "Server Verification Required");
+        setVerifyDescription(data.config.description || "Click the button below to verify your account and gain access to the server.");
+        setVerifyButtonLabel(data.config.buttonLabel || "Verify");
       }
     } catch (err) {
       console.error("Failed to fetch verification config:", err);
+    }
+  };
+
+  const fetchTickets = async () => {
+    try {
+      const res = await fetch(`/api/tickets?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (data.config) {
+        setTicketEnabled(data.config.enabled);
+        setTicketPanelChannelId(data.config.panelChannelId || "");
+        setTicketCategoryId(data.config.ticketCategoryId || "");
+        setTicketTitle(data.config.title || "Support Tickets");
+        setTicketDescription(data.config.description || "Click the button below to open a private support ticket.");
+        setTicketButtonLabel(data.config.buttonLabel || "Create Ticket");
+      }
+    } catch (err) {
+      console.error("Failed to fetch tickets config:", err);
     }
   };
 
@@ -337,6 +362,40 @@ export default function Home() {
       }
     } catch (err) {
       setWhitelistError("Network error occurred.");
+    }
+  };
+
+  const handleSaveTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsTicketSubmit(true);
+    setTicketError("");
+    setTicketSuccess("");
+
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          enabled: ticketEnabled,
+          panelChannelId: ticketPanelChannelId,
+          ticketCategoryId: ticketCategoryId,
+          title: ticketTitle,
+          description: ticketDescription,
+          buttonLabel: ticketButtonLabel,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setTicketSuccess(data.message || "Ticket panel deployed successfully.");
+      } else {
+        setTicketError(data.error || "Failed to update tickets configuration.");
+      }
+    } catch (err: any) {
+      setTicketError("An unexpected error occurred");
+    } finally {
+      setIsTicketSubmit(false);
     }
   };
 
@@ -769,12 +828,131 @@ export default function Home() {
 
             {/* TAB CONTENT: TICKETS */}
             {activeTab === "tickets" && (
-              <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-4">
-                <h3 className="font-bold text-white">Support Ticket Panel</h3>
-                <p className="text-xs text-zinc-400">Automatically creates isolated voice/text support channels for users with ratings logs.</p>
-                <div className="border border-white/5 p-4 rounded-lg bg-black/30 flex items-center justify-between text-xs">
-                  <span>Target Category ID: `92837492834792`</span>
-                  <span className="text-zinc-500">HTML Transcript Logs: Active</span>
+              <div className="space-y-8">
+                {ticketError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {ticketError}
+                  </div>
+                )}
+                {ticketSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {ticketSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-8 lg:grid-cols-12">
+                  {/* Form config panel */}
+                  <div className="lg:col-span-7 space-y-5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Ticket size={18} className="text-emerald-400" />
+                      Support Ticket Config
+                    </h3>
+                    
+                    <form onSubmit={handleSaveTicket} className="p-5 sm:p-6 rounded-2xl border border-white/5 bg-[#0a0a0a] shadow-xl space-y-5">
+                      <div className="flex items-center justify-between pb-4 border-b border-white/5">
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-white">Enable Ticket System</label>
+                          <p className="text-xs text-zinc-500">Allows users to create private support channels.</p>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" className="sr-only peer" checked={ticketEnabled} onChange={(e) => setTicketEnabled(e.target.checked)} />
+                          <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                        </label>
+                      </div>
+
+                      <div className="space-y-4 pt-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Panel Channel ID</label>
+                          <input 
+                            type="text" 
+                            placeholder="e.g., 123456789012345678"
+                            value={ticketPanelChannelId}
+                            onChange={(e) => setTicketPanelChannelId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          />
+                          <p className="text-[10px] text-zinc-500">The public channel where the &apos;Create Ticket&apos; button will be deployed.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Category ID</label>
+                          <input 
+                            type="text" 
+                            placeholder="e.g., 987654321098765432"
+                            value={ticketCategoryId}
+                            onChange={(e) => setTicketCategoryId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          />
+                          <p className="text-[10px] text-zinc-500">The category where private ticket channels will be generated.</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Panel Title</label>
+                            <input 
+                              type="text" 
+                              value={ticketTitle}
+                              onChange={(e) => setTicketTitle(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Button Label</label>
+                            <input 
+                              type="text" 
+                              value={ticketButtonLabel}
+                              onChange={(e) => setTicketButtonLabel(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Panel Description</label>
+                          <textarea 
+                            rows={3}
+                            value={ticketDescription}
+                            onChange={(e) => setTicketDescription(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 resize-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-4 flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={isTicketSubmit}
+                          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-all"
+                        >
+                          {isTicketSubmit ? "Deploying..." : "Save & Deploy Panel"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  {/* Preview Panel */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Discord Preview</h4>
+                    <div className="p-4 rounded-xl bg-[#313338] border border-[#1e1f22] shadow-2xl relative overflow-hidden">
+                      <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                      <div className="pl-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="font-bold text-white text-sm">{ticketTitle || "Support Tickets"}</span>
+                        </div>
+                        <p className="text-sm text-[#dbdee1] whitespace-pre-wrap leading-snug">
+                          {ticketDescription || "Click the button below to open a private support ticket."}
+                        </p>
+                        <div className="mt-4">
+                          <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
+                            🎫 {ticketButtonLabel || "Create Ticket"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pt-4 px-2 space-y-2 text-xs text-zinc-500">
+                      <p>✨ When you click Save & Deploy, the bot will post this exact embed to the designated Panel Channel.</p>
+                      <p>🔒 Tickets created will only be visible to the user who clicked the button and server administrators.</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -1230,169 +1408,6 @@ export default function Home() {
                 {/* ──────────────────────────────────────────────────────────── */}
 
                 <div className="grid gap-6 md:grid-cols-3">
-                  
-                  {/* General Whitelist */}
-                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Shield className="h-4 w-4 text-red-500" />
-                        <span>Shield General Whitelist</span>
-                      </h3>
-                      <p className="text-[10px] text-zinc-400">Bypasses standard raid, spam limits, and media blocks.</p>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="User ID..."
-                        value={generalInput}
-                        onChange={(e) => setGeneralInput(e.target.value)}
-                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/50"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleModifyWhitelist("add", "general", generalInput)}
-                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition-all"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                      {generalWhitelist.length === 0 ? (
-                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
-                      ) : (
-                        generalWhitelist.map((user) => (
-                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
-                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleModifyWhitelist("delete", "general", user.id)}
-                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Link Whitelist */}
-                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                        <UserCheck className="h-4 w-4 text-blue-500" />
-                        <span>Link & Invite Whitelist</span>
-                      </h3>
-                      <p className="text-[10px] text-zinc-400">Allowed to send website links and invite codes.</p>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="User ID..."
-                        value={linkInput}
-                        onChange={(e) => setLinkInput(e.target.value)}
-                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500/50"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleModifyWhitelist("add", "link", linkInput)}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                      {linkWhitelist.length === 0 ? (
-                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
-                      ) : (
-                        linkWhitelist.map((user) => (
-                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
-                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleModifyWhitelist("delete", "link", user.id)}
-                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Executable Whitelist */}
-                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Lock className="h-4 w-4 text-emerald-500" />
-                        <span>Executable & APK Whitelist</span>
-                      </h3>
-                      <p className="text-[10px] text-zinc-400">Allowed to upload `.exe` and `.apk` files.</p>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="User ID..."
-                        value={exeInput}
-                        onChange={(e) => setExeInput(e.target.value)}
-                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleModifyWhitelist("add", "exe", exeInput)}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                      {exeWhitelist.length === 0 ? (
-                        <p className="text-[10px] text-zinc-600 italic py-2">No users whitelisted.</p>
-                      ) : (
-                        exeWhitelist.map((user) => (
-                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
-                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleModifyWhitelist("delete", "exe", user.id)}
-                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-            )}
                   
                   {/* General Whitelist */}
                   <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
