@@ -81,6 +81,16 @@ export interface IGuild extends Document {
     description: string;
     buttonLabel: string;
   };
+  globalEmbedColor?: string;
+  welcomeConfig?: {
+    enabled: boolean;
+    channelId: string;
+    title: string;
+    description: string;
+    imageUrl: string;
+    thumbnailUrl: string;
+    withMemberCount: boolean;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -175,6 +185,16 @@ const GuildSchema = new Schema<IGuild>(
       title: { type: String, default: "Support Tickets" },
       description: { type: String, default: "Click the button below to open a private support ticket." },
       buttonLabel: { type: String, default: "Create Ticket" },
+    },
+    globalEmbedColor: { type: String, default: "#5865F2" },
+    welcomeConfig: {
+      enabled: { type: Boolean, default: false },
+      channelId: { type: String, default: "" },
+      title: { type: String, default: "Welcome to {server}!" },
+      description: { type: String, default: "Welcome {user}! We are glad to have you here." },
+      imageUrl: { type: String, default: "" },
+      thumbnailUrl: { type: String, default: "" },
+      withMemberCount: { type: Boolean, default: true },
     },
   },
   { timestamps: true }
