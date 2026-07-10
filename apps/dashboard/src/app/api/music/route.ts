@@ -61,7 +61,6 @@ export async function POST(req: NextRequest) {
     dbGuild.musicConfig = {
       enabled: enabled || false,
       voiceChannelIds: Array.isArray(voiceChannelIds) ? voiceChannelIds : [],
-      botName: botName || "GHOST 24/7",
     };
 
     await dbGuild.save();

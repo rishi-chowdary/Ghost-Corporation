@@ -102,7 +102,6 @@ export interface IGuild extends Document {
   musicConfig?: {
     enabled: boolean;
     voiceChannelIds: string[];
-    botName?: string;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -220,7 +219,6 @@ const GuildSchema = new Schema<IGuild>(
     musicConfig: {
       enabled: { type: Boolean, default: false },
       voiceChannelIds: { type: [String], default: [] },
-      botName: { type: String, default: "GHOST 24/7" },
     },
   },
   { timestamps: true }

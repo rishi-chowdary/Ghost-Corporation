@@ -64,11 +64,6 @@ async function start() {
               try {
                 const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
                 if (guild) {
-                  // Update Bot Nickname if set
-                  if (dbGuild.musicConfig.botName) {
-                    await guild.members.me?.setNickname(dbGuild.musicConfig.botName).catch(() => {});
-                  }
-
                   // Connect to all configured voice channels
                   for (const channelId of dbGuild.musicConfig.voiceChannelIds) {
                     const channel = await guild.channels.fetch(channelId).catch(() => null);

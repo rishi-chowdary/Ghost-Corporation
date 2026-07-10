@@ -110,7 +110,6 @@ export default function Home() {
   // Music Config States
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicVoiceChannelIds, setMusicVoiceChannelIds] = useState<string[]>([]);
-  const [musicBotName, setMusicBotName] = useState("GHOST 24/7");
   const [musicError, setMusicError] = useState("");
   const [musicSuccess, setMusicSuccess] = useState("");
   const [isMusicSubmit, setIsMusicSubmit] = useState(false);
@@ -345,7 +344,6 @@ export default function Home() {
         const data = await res.json();
         setMusicEnabled(data.config?.enabled || false);
         setMusicVoiceChannelIds(data.config?.voiceChannelIds || []);
-        setMusicBotName(data.config?.botName || "GHOST 24/7");
       }
     } catch (err) {
       console.error("Failed to fetch music config:", err);
@@ -366,7 +364,6 @@ export default function Home() {
           guildId: MOCK_GUILD_ID,
           enabled: musicEnabled,
           voiceChannelIds: musicVoiceChannelIds,
-          botName: musicBotName,
         }),
       });
 
@@ -1995,17 +1992,6 @@ export default function Home() {
                       </div>
 
                       <div className="space-y-4">
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Bot Name</label>
-                          <input
-                            type="text"
-                            value={musicBotName}
-                            onChange={(e) => setMusicBotName(e.target.value)}
-                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                            placeholder="GHOST 24/7"
-                          />
-                        </div>
-
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-zinc-300">Target Voice Channels (Multiple allowed)</label>
                           <div className="max-h-48 overflow-y-auto bg-black/50 border border-white/10 rounded-lg p-2 space-y-1">
