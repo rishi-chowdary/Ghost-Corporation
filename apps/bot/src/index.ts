@@ -44,7 +44,7 @@ async function start() {
 
     // Dummy HTTP Server for Render free tier health checks
     const PORT = process.env.PORT || 3001;
-    http.createServer((req, res) => {
+    http.createServer((_req, res) => {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.write("Ghost Bot is healthy and running!\n");
       res.end();
