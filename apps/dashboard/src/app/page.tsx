@@ -88,7 +88,7 @@ export default function Home() {
   const [welcomeEnabled, setWelcomeEnabled] = useState(false);
   const [welcomeChannelId, setWelcomeChannelId] = useState("");
   const [welcomeTitle, setWelcomeTitle] = useState("Welcome to {server}!");
-  const [welcomeDescription, setWelcomeDescription] = useState("Welcome {user}! We are glad to have you here.");
+  const [welcomeDescription, setWelcomeDescription] = useState("𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>\n\n<a:emoji_5:1264284173393461349> 𝑪𝒉𝒂𝒕 𝑯𝒆𝒓𝒆 <#1295077107348541467>\n\n<a:emoji_5:1264284173393461349> 𝑴𝒖𝒔𝒕 𝑭𝒐𝒍𝒍𝒐𝒘 <#1295077107348541465>\n\n<a:emoji_5:1264284173393461349> 𝑭𝒐𝒓 𝑮𝒖𝒊𝒍𝒅 𝑻𝒓𝒂𝒊𝒍𝒔 <#1295077107755651100>");
   const [welcomeImageUrl, setWelcomeImageUrl] = useState("");
   const [welcomeThumbnailUrl, setWelcomeThumbnailUrl] = useState("");
   const [welcomeWithMemberCount, setWelcomeWithMemberCount] = useState(true);
@@ -332,7 +332,7 @@ export default function Home() {
         setWelcomeEnabled(data.config.enabled);
         setWelcomeChannelId(data.config.channelId || "");
         setWelcomeTitle(data.config.title || "Welcome to {server}!");
-        setWelcomeDescription(data.config.description || "Welcome {user}! We are glad to have you here.");
+        setWelcomeDescription(data.config.description || "𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>\n\n<a:emoji_5:1264284173393461349> 𝑪𝒉𝒂𝒕 𝑯𝒆𝒓𝒆 <#1295077107348541467>\n\n<a:emoji_5:1264284173393461349> 𝑴𝒖𝒔𝒕 𝑭𝒐𝒍𝒍𝒐𝒘 <#1295077107348541465>\n\n<a:emoji_5:1264284173393461349> 𝑭𝒐𝒓 𝑮𝒖𝒊𝒍𝒅 𝑻𝒓𝒂𝒊𝒍𝒔 <#1295077107755651100>");
         setWelcomeImageUrl(data.config.imageUrl || "");
         setWelcomeThumbnailUrl(data.config.thumbnailUrl || "");
         setWelcomeWithMemberCount(data.config.withMemberCount ?? true);
@@ -1510,7 +1510,7 @@ export default function Home() {
                           rows={3}
                           value={welcomeDescription}
                           onChange={(e) => setWelcomeDescription(e.target.value)}
-                          placeholder="Welcome {user}! We are glad to have you here."
+                          placeholder="𝐇𝐞𝐲 {user} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐓𝐨 {server} 𝐒𝐞𝐫𝐯𝐞𝐫!\n\n<a:emoji_5:1264284173393461349> 𝑽𝒆𝒓𝒊𝒇𝒚 𝑯𝒆𝒓𝒆 <#1295839567546552400>"
                           className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50 resize-none"
                         />
                         <div className="text-[10px] text-zinc-500">
