@@ -5,6 +5,13 @@ import { handleMessageCreate } from "./events/messageCreate";
 import { handleGuildMemberAdd } from "./events/guildMemberAdd";
 import { handleChannelDelete } from "./events/channelDelete";
 import { handleRoleDelete } from "./events/roleDelete";
+import { handleGuildBanAdd } from "./events/guildBanAdd";
+import { handleGuildMemberRemove } from "./events/guildMemberRemove";
+import { handleChannelCreate } from "./events/channelCreate";
+import { handleChannelUpdate } from "./events/channelUpdate";
+import { handleRoleCreate } from "./events/roleCreate";
+import { handleRoleUpdate } from "./events/roleUpdate";
+import { handleGuildUpdate } from "./events/guildUpdate";
 
 // Commands
 import { pingCommand } from "./commands/ping";
@@ -82,6 +89,35 @@ export class GhostClient extends Client {
       handleRoleDelete(role).catch((err) => {
         logger.error({ err }, "Unhandled error during roleDelete hook");
       });
+    });
+
+    // Anti-Nuke Enhancements
+    this.on("guildBanAdd", (ban) => {
+      handleGuildBanAdd(ban).catch((err) => logger.error({ err }, "Unhandled error during guildBanAdd hook"));
+    });
+
+    this.on("guildMemberRemove", (member) => {
+      handleGuildMemberRemove(member).catch((err) => logger.error({ err }, "Unhandled error during guildMemberRemove hook"));
+    });
+
+    this.on("channelCreate", (channel) => {
+      handleChannelCreate(channel as any).catch((err) => logger.error({ err }, "Unhandled error during channelCreate hook"));
+    });
+
+    this.on("channelUpdate", (oldChannel, newChannel) => {
+      handleChannelUpdate(oldChannel as any, newChannel as any).catch((err) => logger.error({ err }, "Unhandled error during channelUpdate hook"));
+    });
+
+    this.on("roleCreate", (role) => {
+      handleRoleCreate(role).catch((err) => logger.error({ err }, "Unhandled error during roleCreate hook"));
+    });
+
+    this.on("roleUpdate", (oldRole, newRole) => {
+      handleRoleUpdate(oldRole, newRole).catch((err) => logger.error({ err }, "Unhandled error during roleUpdate hook"));
+    });
+
+    this.on("guildUpdate", (oldGuild, newGuild) => {
+      handleGuildUpdate(oldGuild, newGuild).catch((err) => logger.error({ err }, "Unhandled error during guildUpdate hook"));
     });
   }
 

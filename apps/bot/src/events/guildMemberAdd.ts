@@ -1,9 +1,15 @@
 import { GuildMember, TextChannel } from "discord.js";
 import { handleAntiRaid } from "../shield/antiRaid";
+import { handleAntiNuke } from "../shield/antiNuke";
 import { Guild as GuildModel } from "@ghost-corp/database";
 import { createBaseEmbed } from "../utils/embed";
 
 export async function handleGuildMemberAdd(member: GuildMember) {
+  if (member.user.bot) {
+    await handleAntiNuke(member.guild, "BOT_ADD", member.id).catch(() => {});
+    // If the bot gets kicked by Anti-Nuke, it's handled there.
+  }
+
   // Send joining member to anti-raid engine
   await handleAntiRaid(member).catch(() => {});
 

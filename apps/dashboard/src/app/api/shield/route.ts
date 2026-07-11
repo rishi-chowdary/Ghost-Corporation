@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ 
       config: dbGuild.shieldConfig,
+      limits: dbGuild.antiNukeLimits,
       securityLevel: dbGuild.securityLevel
     });
   } catch (err: any) {
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     await ensureDatabase();
 
     const body = await req.json();
-    const { guildId, securityLevel, config } = body;
+    const { guildId, securityLevel, config, limits } = body;
 
     if (!guildId) {
       return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
@@ -78,11 +79,19 @@ export async function POST(req: NextRequest) {
       };
     }
 
+    if (limits) {
+      dbGuild.antiNukeLimits = {
+        ...dbGuild.antiNukeLimits,
+        ...limits
+      };
+    }
+
     await dbGuild.save();
     
     return NextResponse.json({ 
       message: "Shield configuration saved successfully", 
       config: dbGuild.shieldConfig,
+      limits: dbGuild.antiNukeLimits,
       securityLevel: dbGuild.securityLevel
     });
   } catch (err: any) {

@@ -4,10 +4,15 @@ import { logger } from "@ghost-corp/shared";
 
 const localNukeCache = new Map<string, number[]>();
 
+export type AntiNukeEvent = 
+  | "CHANNEL_DELETE" | "CHANNEL_CREATE" | "CHANNEL_UPDATE"
+  | "ROLE_DELETE" | "ROLE_CREATE" | "ROLE_UPDATE"
+  | "MEMBER_KICK" | "MEMBER_BAN" | "BOT_ADD" | "GUILD_UPDATE";
+
 export async function handleAntiNuke(
   guild: DiscordGuild,
-  eventType: "CHANNEL_DELETE" | "ROLE_DELETE",
-  deletedId: string
+  eventType: AntiNukeEvent,
+  targetId: string
 ): Promise<void> {
   const guildId = guild.id;
 
@@ -17,12 +22,21 @@ export async function handleAntiNuke(
     return;
   }
 
-  // Fetch audit log to identify who performed the action
-  const auditType =
-    eventType === "CHANNEL_DELETE"
-      ? AuditLogEvent.ChannelDelete
-      : AuditLogEvent.RoleDelete;
+  // Determine audit log type
+  const auditTypeMap: Record<AntiNukeEvent, AuditLogEvent> = {
+    CHANNEL_DELETE: AuditLogEvent.ChannelDelete,
+    CHANNEL_CREATE: AuditLogEvent.ChannelCreate,
+    CHANNEL_UPDATE: AuditLogEvent.ChannelUpdate,
+    ROLE_DELETE: AuditLogEvent.RoleDelete,
+    ROLE_CREATE: AuditLogEvent.RoleCreate,
+    ROLE_UPDATE: AuditLogEvent.RoleUpdate,
+    MEMBER_KICK: AuditLogEvent.MemberKick,
+    MEMBER_BAN: AuditLogEvent.MemberBanAdd,
+    BOT_ADD: AuditLogEvent.BotAdd,
+    GUILD_UPDATE: AuditLogEvent.GuildUpdate,
+  };
 
+  const auditType = auditTypeMap[eventType];
   const auditLogs = await guild.fetchAuditLogs({ type: auditType, limit: 1 }).catch(() => null);
   const entry = auditLogs?.entries.first();
   if (!entry) return;
@@ -30,38 +44,60 @@ export async function handleAntiNuke(
   const executor = entry.executor;
   if (!executor || executor.id === guild.client.user?.id) return; // Ignore if done by bot itself
 
-  // Bypass if executor is the server owner or whitelisted
-  if (executor.id === guild.ownerId || dbGuild.whitelistedUsers.includes(executor.id)) {
+  // Bypass if executor is the server owner
+  if (executor.id === guild.ownerId) {
     return;
   }
 
-  // Increment audit actions in Redis
-  const limitWindow = dbGuild.antiNukeLimits.windowSeconds || 10;
-  const limitThreshold =
-    eventType === "CHANNEL_DELETE"
-      ? dbGuild.antiNukeLimits.channelDeleteLimit
-      : dbGuild.antiNukeLimits.roleDeleteLimit;
+  const isWhitelisted = dbGuild.whitelistedUsers.includes(executor.id);
 
-  let actionCount = 0;
-  const key = `nuke:${eventType}:${guildId}:${executor.id}`;
+  let limitThreshold = 1; // Default low threshold if mapping fails
+  const limits = dbGuild.antiNukeLimits;
+  
+  if (eventType.includes("CHANNEL_DELETE")) limitThreshold = limits.channelDeleteLimit;
+  else if (eventType.includes("CHANNEL_CREATE")) limitThreshold = limits.channelCreateLimit;
+  else if (eventType.includes("CHANNEL_UPDATE")) limitThreshold = limits.channelCreateLimit;
+  else if (eventType.includes("ROLE_DELETE")) limitThreshold = limits.roleDeleteLimit;
+  else if (eventType.includes("ROLE_CREATE")) limitThreshold = limits.roleCreateLimit;
+  else if (eventType.includes("ROLE_UPDATE")) limitThreshold = limits.roleCreateLimit;
+  else if (eventType.includes("MEMBER_KICK")) limitThreshold = limits.kickLimit;
+  else if (eventType.includes("MEMBER_BAN")) limitThreshold = limits.banLimit;
+  else if (eventType.includes("BOT_ADD")) limitThreshold = limits.botAddLimit;
+  else if (eventType.includes("GUILD_UPDATE")) limitThreshold = 1;
 
-  try {
-    const redis = getRedisClient();
-    if (redis.status === "ready") {
-      actionCount = await redis.incr(key);
-      if (actionCount === 1) {
-        await redis.expire(key, limitWindow);
+  let shouldPunish = false;
+
+  // Non-whitelisted users are punished IMMEDIATELY
+  if (!isWhitelisted) {
+    shouldPunish = true;
+  } else {
+    // Whitelisted users are rate-limited
+    const limitWindow = limits.windowSeconds || 10;
+    let actionCount = 0;
+    const key = `nuke:${eventType}:${guildId}:${executor.id}`;
+
+    try {
+      const redis = getRedisClient();
+      if (redis.status === "ready") {
+        actionCount = await redis.incr(key);
+        if (actionCount === 1) {
+          await redis.expire(key, limitWindow);
+        }
+      } else {
+        actionCount = checkLocalNukeRate(guildId, executor.id, eventType, limitWindow);
       }
-    } else {
+    } catch {
       actionCount = checkLocalNukeRate(guildId, executor.id, eventType, limitWindow);
     }
-  } catch {
-    actionCount = checkLocalNukeRate(guildId, executor.id, eventType, limitWindow);
+
+    if (actionCount >= limitThreshold) {
+      shouldPunish = true;
+    }
   }
 
-  // If rate limits are breached, trigger containment
-  if (actionCount >= limitThreshold) {
-    await containCulprit(guild, executor.id, dbGuild, eventType, deletedId);
+  // Trigger containment
+  if (shouldPunish) {
+    await containCulprit(guild, executor.id, dbGuild, eventType, targetId, isWhitelisted);
   }
 }
 
@@ -86,16 +122,27 @@ async function containCulprit(
   guild: DiscordGuild,
   culpritId: string,
   dbGuild: any,
-  eventType: "CHANNEL_DELETE" | "ROLE_DELETE",
-  deletedId: string
+  eventType: AntiNukeEvent,
+  targetId: string,
+  wasWhitelisted: boolean
 ) {
   try {
     const culpritMember = await guild.members.fetch(culpritId).catch(() => null);
-    if (!culpritMember) return;
+    
+    let actionTaken = "None";
+    const punishment = dbGuild.antiNukeLimits?.punishment || "STRIP_ROLES";
 
-    // Strip culprit roles (quarantine)
-    if (culpritMember.manageable) {
-      await culpritMember.roles.set([], "Ghost Shield: Anti-Nuke Containment Triggered");
+    if (culpritMember && culpritMember.manageable) {
+      if (punishment === "BAN") {
+        await culpritMember.ban({ reason: "Ghost Shield: Anti-Nuke Containment Triggered" });
+        actionTaken = "Banned from server";
+      } else if (punishment === "KICK") {
+        await culpritMember.kick("Ghost Shield: Anti-Nuke Containment Triggered");
+        actionTaken = "Kicked from server";
+      } else {
+        await culpritMember.roles.set([], "Ghost Shield: Anti-Nuke Containment Triggered");
+        actionTaken = "All administrative roles removed";
+      }
     }
 
     // Save security alert case
@@ -105,17 +152,30 @@ async function containCulprit(
       userId: culpritId,
       action: `ANTI_NUKE_CONTAINMENT: ${eventType}`,
       details: {
-        reason: `Exceeded deletion limit of ${eventType} inside configured time frame.`,
-        culpritTag: culpritMember.user.tag,
+        reason: wasWhitelisted 
+          ? `Whitelisted user exceeded rate limit of ${eventType}.` 
+          : `Unauthorized (non-whitelisted) user attempted ${eventType}.`,
+        culpritTag: culpritMember?.user.tag || culpritId,
       },
     });
     await alertLog.save();
 
-    // Trigger Snapshot Rollback Recovery
+    // Trigger Rollback Recovery
     if (eventType === "CHANNEL_DELETE") {
-      await rollbackChannelDeletion(guild, deletedId, dbGuild);
+      await rollbackChannelDeletion(guild, targetId, dbGuild);
     } else if (eventType === "ROLE_DELETE") {
-      await rollbackRoleDeletion(guild, deletedId, dbGuild);
+      await rollbackRoleDeletion(guild, targetId, dbGuild);
+    } else if (eventType === "MEMBER_BAN") {
+      await guild.bans.remove(targetId, "Ghost Shield: Automated Anti-Nuke Recovery Rollback").catch(() => null);
+    } else if (eventType === "BOT_ADD") {
+      const bot = await guild.members.fetch(targetId).catch(() => null);
+      if (bot) await bot.kick("Ghost Shield: Unauthorized Bot Addition");
+    } else if (eventType === "CHANNEL_CREATE") {
+      const channel = await guild.channels.fetch(targetId).catch(() => null);
+      if (channel) await channel.delete("Ghost Shield: Unauthorized Channel Creation");
+    } else if (eventType === "ROLE_CREATE") {
+      const role = await guild.roles.fetch(targetId).catch(() => null);
+      if (role) await role.delete("Ghost Shield: Unauthorized Role Creation");
     }
 
     // Alert server log channel
@@ -124,11 +184,12 @@ async function containCulprit(
       if (logsChan?.isTextBased()) {
         const securityEmbed = new EmbedBuilder()
           .setTitle("🚨 Anti-Nuke Containment Executed")
-          .setDescription(`Ghost Shield has quarantined an administrator for suspected server destruction.`)
+          .setDescription(`Ghost Shield has neutralized a threat actor for suspected server destruction or unauthorized actions.`)
           .addFields(
-            { name: "Culprit", value: `${culpritMember.user.tag} (${culpritId})`, inline: true },
-            { name: "Trigger Action", value: `${eventType} limit exceeded`, inline: true },
-            { name: "Action Taken", value: "All administrative roles removed. Snapshot rollback initiated.", inline: false }
+            { name: "Culprit", value: `${culpritMember?.user.tag || culpritId} (${culpritId})`, inline: true },
+            { name: "Trigger Action", value: `${eventType}`, inline: true },
+            { name: "Action Taken", value: `${actionTaken}. Snapshot rollback initiated (if applicable).`, inline: false },
+            { name: "Context", value: wasWhitelisted ? "Whitelisted user exceeded rate limits." : "Non-whitelisted user attempted unauthorized action.", inline: false }
           )
           .setColor(0xbe123c)
           .setTimestamp();
@@ -141,14 +202,13 @@ async function containCulprit(
 }
 
 async function rollbackChannelDeletion(guild: DiscordGuild, deletedId: string, dbGuild: any) {
-  const snapshot = dbGuild.channelSnapshots.find((c: any) => c.channelId === deletedId);
+  const snapshot = dbGuild.channelSnapshots?.find((c: any) => c.channelId === deletedId);
   if (!snapshot) {
     logger.warn({ channelId: deletedId }, "No snapshot found for deleted channel rollback");
     return;
   }
 
   try {
-    // Recreate channel with original attributes
     await guild.channels.create({
       name: snapshot.name,
       type: snapshot.type,
@@ -169,14 +229,13 @@ async function rollbackChannelDeletion(guild: DiscordGuild, deletedId: string, d
 }
 
 async function rollbackRoleDeletion(guild: DiscordGuild, deletedId: string, dbGuild: any) {
-  const snapshot = dbGuild.roleSnapshots.find((r: any) => r.roleId === deletedId);
+  const snapshot = dbGuild.roleSnapshots?.find((r: any) => r.roleId === deletedId);
   if (!snapshot) {
     logger.warn({ roleId: deletedId }, "No snapshot found for deleted role rollback");
     return;
   }
 
   try {
-    // Recreate role with original attributes
     await guild.roles.create({
       name: snapshot.name,
       color: snapshot.color,

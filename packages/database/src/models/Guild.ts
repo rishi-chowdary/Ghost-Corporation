@@ -57,11 +57,15 @@ export interface IGuild extends Document {
     antiBot: boolean;
   };
   antiNukeLimits: {
+    channelCreateLimit: number;
     channelDeleteLimit: number;
+    roleCreateLimit: number;
     roleDeleteLimit: number;
     kickLimit: number;
     banLimit: number;
+    botAddLimit: number;
     windowSeconds: number;
+    punishment: "STRIP_ROLES" | "KICK" | "BAN";
   };
   channelSnapshots: IChannelSnapshot[];
   roleSnapshots: IRoleSnapshot[];
@@ -173,11 +177,15 @@ const GuildSchema = new Schema<IGuild>(
       antiBot: { type: Boolean, required: true, default: false },
     },
     antiNukeLimits: {
+      channelCreateLimit: { type: Number, required: true, default: 3 },
       channelDeleteLimit: { type: Number, required: true, default: 3 },
+      roleCreateLimit: { type: Number, required: true, default: 3 },
       roleDeleteLimit: { type: Number, required: true, default: 3 },
       kickLimit: { type: Number, required: true, default: 3 },
       banLimit: { type: Number, required: true, default: 3 },
+      botAddLimit: { type: Number, required: true, default: 1 },
       windowSeconds: { type: Number, required: true, default: 10 },
+      punishment: { type: String, enum: ["STRIP_ROLES", "KICK", "BAN"], required: true, default: "STRIP_ROLES" },
     },
     channelSnapshots: { type: [ChannelSnapshotSchema], default: [] },
     roleSnapshots: { type: [RoleSnapshotSchema], default: [] },

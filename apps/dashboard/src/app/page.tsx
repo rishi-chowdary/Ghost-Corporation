@@ -126,6 +126,7 @@ export default function Home() {
   const [shieldAntiInvite, setShieldAntiInvite] = useState(true);
   const [shieldAntiLink, setShieldAntiLink] = useState(true);
   const [shieldAntiNuke, setShieldAntiNuke] = useState(true);
+  const [shieldAntiNukePunishment, setShieldAntiNukePunishment] = useState<"STRIP_ROLES" | "KICK" | "BAN">("STRIP_ROLES");
   const [shieldError, setShieldError] = useState("");
   const [shieldSuccess, setShieldSuccess] = useState("");
   const [isShieldSubmit, setIsShieldSubmit] = useState(false);
@@ -284,6 +285,9 @@ export default function Home() {
           setShieldAntiLink(data.config.antiLink ?? true);
           setShieldAntiNuke(data.config.antiNuke ?? true);
         }
+        if (data.limits) {
+          setShieldAntiNukePunishment(data.limits.punishment || "STRIP_ROLES");
+        }
       }
     } catch (err) {
       console.error("Failed to fetch shield config:", err);
@@ -308,6 +312,9 @@ export default function Home() {
             antiInvite: shieldAntiInvite,
             antiLink: shieldAntiLink,
             antiNuke: shieldAntiNuke,
+          },
+          limits: {
+            punishment: shieldAntiNukePunishment,
           },
         }),
       });
@@ -1063,9 +1070,20 @@ export default function Home() {
                       </div>
                       <div className="flex justify-between items-center">
                         <span>Mass-Nuke Protection</span>
-                        <button onClick={() => setShieldAntiNuke(!shieldAntiNuke)} className={`px-2 py-1 rounded font-bold ${shieldAntiNuke ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
-                          {shieldAntiNuke ? "ENABLED" : "DISABLED"}
-                        </button>
+                        <div className="flex gap-2 items-center">
+                          <select 
+                            value={shieldAntiNukePunishment}
+                            onChange={(e) => setShieldAntiNukePunishment(e.target.value as any)}
+                            className="bg-black border border-zinc-800 rounded px-2 py-1 text-sm outline-none focus:border-zinc-700 text-white"
+                          >
+                            <option value="STRIP_ROLES">Strip Roles</option>
+                            <option value="KICK">Kick</option>
+                            <option value="BAN">Ban</option>
+                          </select>
+                          <button onClick={() => setShieldAntiNuke(!shieldAntiNuke)} className={`px-2 py-1 rounded font-bold ${shieldAntiNuke ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                            {shieldAntiNuke ? "ENABLED" : "DISABLED"}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
