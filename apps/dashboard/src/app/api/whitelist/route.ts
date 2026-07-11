@@ -127,14 +127,14 @@ export async function POST(req: NextRequest) {
     if (listType === "exe") field = "whitelistedExeUsers";
     if (listType === "command") field = "commandWhitelistedUsers";
 
-    const currentList = (dbGuild as any)[field] || [];
+    let currentList = (dbGuild as any)[field] || [];
 
     if (action === "add") {
       if (!currentList.includes(userId)) {
         currentList.push(userId);
       }
     } else if (action === "delete") {
-      (dbGuild as any)[field] = currentList.filter((id: string) => id !== userId);
+      currentList = currentList.filter((id: string) => id !== userId);
     }
 
     (dbGuild as any)[field] = currentList;
