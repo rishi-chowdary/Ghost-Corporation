@@ -12,14 +12,19 @@ export async function initMusicPlayer(client: any) {
 
   player = new Player(client);
 
-  // Load standard extractors first
-  await player.extractors.loadMulti(DefaultExtractors);
-  
   // Use YoutubeiExtractor for better IP block resistance and bypass
+  // Must be registered BEFORE DefaultExtractors to take priority for YouTube links
   const { YoutubeiExtractor } = require("discord-player-youtubei");
   if (YoutubeiExtractor) {
-    await player.extractors.register(YoutubeiExtractor, {});
+    await player.extractors.register(YoutubeiExtractor, {
+      streamOptions: {
+        useClient: "ANDROID", // Better success rate against bot-blocks
+      },
+    });
   }
+
+  // Load standard extractors after
+  await player.extractors.loadMulti(DefaultExtractors);
 
   // Set up event listeners for music playback
   player.events.on("playerStart", (queue: any, track: any) => {
