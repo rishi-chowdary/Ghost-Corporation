@@ -1,7 +1,7 @@
 import { NonThreadGuildBasedChannel } from "discord.js";
 import { handleAntiNuke } from "../shield/antiNuke";
 
-export async function handleChannelUpdate(oldChannel: NonThreadGuildBasedChannel, newChannel: NonThreadGuildBasedChannel) {
+export async function handleChannelUpdate(_oldChannel: NonThreadGuildBasedChannel, newChannel: NonThreadGuildBasedChannel) {
   await handleAntiNuke(newChannel.guild, "CHANNEL_UPDATE", newChannel.id).catch(() => {});
 }
 
