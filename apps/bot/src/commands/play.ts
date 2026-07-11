@@ -72,10 +72,6 @@ export const playCommand: BotCommand = {
         },
       });
 
-      if (!queue.node.isPlaying()) {
-        await queue.node.play();
-      }
-
       const queuePosition = queue.node.getTrackPosition(track);
       
       if (queuePosition > 0 || queue.currentTrack !== track) {

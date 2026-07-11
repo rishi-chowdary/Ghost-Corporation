@@ -12,18 +12,11 @@ export async function initMusicPlayer(client: any) {
 
   player = new Player(client);
 
-  // Use YoutubeiExtractor for better IP block resistance and bypass
-  // Must be registered BEFORE DefaultExtractors to take priority for YouTube links
-  const { YoutubeiExtractor } = require("discord-player-youtubei");
-  if (YoutubeiExtractor) {
-    await player.extractors.register(YoutubeiExtractor, {
-      streamOptions: {
-        useClient: "ANDROID", // Better success rate against bot-blocks
-      },
-    });
-  }
+  // Force discord-player to use play-dl for YouTube stream extraction 
+  // This is currently the most reliable bypass for YouTube's bot blocking
+  process.env.DP_FORCE_YTDL_MOD = "play-dl";
 
-  // Load standard extractors after
+  // Load standard extractors
   await player.extractors.loadMulti(DefaultExtractors);
 
   // Set up event listeners for music playback
