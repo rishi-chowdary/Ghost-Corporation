@@ -25,7 +25,8 @@ export async function handleGuildMemberAdd(member: GuildMember) {
     if (cachedInvites && newInvites) {
       const usedInvite = newInvites.find(inv => {
         const cached = cachedInvites.get(inv.code);
-        return cached ? (inv.uses || 0) > (cached.uses || 0) : false;
+        if (!cached) return (inv.uses || 0) > 0;
+        return (inv.uses || 0) > (cached.uses || 0);
       });
 
       if (usedInvite) {
