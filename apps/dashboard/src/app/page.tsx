@@ -40,7 +40,7 @@ const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "music">("shield");
+  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye" | "music">("shield");
   const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
   const [simSteps, setSimSteps] = useState<string[]>([]);
   const [threatScore, setThreatScore] = useState<number>(0);
@@ -107,6 +107,18 @@ export default function Home() {
   const [welcomeSuccess, setWelcomeSuccess] = useState("");
   const [isWelcomeSubmit, setIsWelcomeSubmit] = useState(false);
 
+  // Goodbye Config States
+  const [goodbyeEnabled, setGoodbyeEnabled] = useState(false);
+  const [goodbyeChannelId, setGoodbyeChannelId] = useState("");
+  const [goodbyeTitle, setGoodbyeTitle] = useState("Goodbye from {server}!");
+  const [goodbyeDescription, setGoodbyeDescription] = useState("Goodbye {user}! We are sad to see you go.");
+  const [goodbyeImageUrl, setGoodbyeImageUrl] = useState("");
+  const [goodbyeThumbnailUrl, setGoodbyeThumbnailUrl] = useState("");
+  const [goodbyeWithMemberCount, setGoodbyeWithMemberCount] = useState(true);
+  const [goodbyeError, setGoodbyeError] = useState("");
+  const [goodbyeSuccess, setGoodbyeSuccess] = useState("");
+  const [isGoodbyeSubmit, setIsGoodbyeSubmit] = useState(false);
+
   // Music Config States
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicVoiceChannelIds, setMusicVoiceChannelIds] = useState<string[]>([]);
@@ -169,6 +181,7 @@ export default function Home() {
           fetchVerification();
           fetchTickets();
           fetchWelcome();
+          fetchGoodbye();
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
@@ -221,6 +234,7 @@ export default function Home() {
           fetchVerification();
           fetchTickets();
           fetchWelcome();
+          fetchGoodbye();
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
@@ -259,6 +273,7 @@ export default function Home() {
           fetchVerification();
           fetchTickets();
           fetchWelcome();
+          fetchGoodbye();
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
@@ -491,6 +506,27 @@ export default function Home() {
     }
   };
 
+  const fetchGoodbye = async () => {
+    try {
+      const res = await fetch(`/api/goodbye?guildId=${MOCK_GUILD_ID}`);
+      const data = await res.json();
+      if (data.config) {
+        setGoodbyeEnabled(data.config.enabled);
+        setGoodbyeChannelId(data.config.channelId || "");
+        setGoodbyeTitle(data.config.title || "Goodbye from {server}!");
+        setGoodbyeDescription(data.config.description || "Goodbye {user}! We are sad to see you go.");
+        setGoodbyeImageUrl(data.config.imageUrl || "");
+        setGoodbyeThumbnailUrl(data.config.thumbnailUrl || "");
+        setGoodbyeWithMemberCount(data.config.withMemberCount ?? true);
+      }
+      if (data.globalEmbedColor) {
+        setGlobalEmbedColor(data.globalEmbedColor);
+      }
+    } catch (err) {
+      console.error("Failed to fetch goodbye config:", err);
+    }
+  };
+
   const fetchWhitelists = async () => {
     setIsLoadingWhitelist(true);
     try {
@@ -627,6 +663,44 @@ export default function Home() {
       setWelcomeError("An unexpected error occurred");
     } finally {
       setIsWelcomeSubmit(false);
+    }
+  };
+
+  const handleSaveGoodbye = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsGoodbyeSubmit(true);
+    setGoodbyeError("");
+    setGoodbyeSuccess("");
+
+    try {
+      const res = await fetch("/api/goodbye", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          config: {
+            enabled: goodbyeEnabled,
+            channelId: goodbyeChannelId,
+            title: goodbyeTitle,
+            description: goodbyeDescription,
+            imageUrl: goodbyeImageUrl,
+            thumbnailUrl: goodbyeThumbnailUrl,
+            withMemberCount: goodbyeWithMemberCount,
+          },
+          globalEmbedColor,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setGoodbyeSuccess(data.message || "Goodbye configuration saved successfully.");
+      } else {
+        setGoodbyeError(data.error || "Failed to update goodbye configuration.");
+      }
+    } catch (err: any) {
+      setGoodbyeError("An unexpected error occurred");
+    } finally {
+      setIsGoodbyeSubmit(false);
     }
   };
 
@@ -985,6 +1059,7 @@ export default function Home() {
                 { id: "music", label: "Music 24/7", icon: Music },
                 { id: "verification", label: "Verification Gate", icon: UserCheck },
                 { id: "welcome", label: "Welcome", icon: Sparkles },
+                { id: "goodbye", label: "Goodbye", icon: Sparkles },
                 { id: "whitelists", label: "Whitelists", icon: Users },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -1955,6 +2030,212 @@ export default function Home() {
                                     <Users className="w-3 h-3 text-zinc-400" />
                                   </div>
                                   <span className="text-[10px] font-medium text-zinc-400">You are the 1,337th member</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: GOODBYE */}
+            {activeTab === "goodbye" && (
+              <div className="space-y-8 animate-fade-in">
+                {goodbyeError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {goodbyeError}
+                  </div>
+                )}
+                {goodbyeSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {goodbyeSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-8 lg:grid-cols-12">
+                  {/* Configuration Form */}
+                  <div className="lg:col-span-7 space-y-5">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-purple-500" />
+                      <span>Configure Goodbye Message</span>
+                    </h3>
+
+                    <form onSubmit={handleSaveGoodbye} className="space-y-4">
+                      {/* Active Toggle Switch */}
+                      <div className="flex items-center justify-between p-4 rounded-xl border border-white/5 bg-white/5">
+                        <div>
+                          <span className="text-xs font-bold text-white block">Goodbye Message Status</span>
+                          <span className="text-[10px] text-zinc-400">Enable or disable sending a goodbye embed to members who leave.</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setGoodbyeEnabled(!goodbyeEnabled)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                            goodbyeEnabled ? "bg-purple-600" : "bg-zinc-800"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                              goodbyeEnabled ? "translate-x-6" : "translate-x-1"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Goodbye Channel</label>
+                          <select
+                            value={goodbyeChannelId}
+                            onChange={(e) => setGoodbyeChannelId(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                          >
+                            <option value="">Select a channel...</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Global Embed Color</label>
+                          <div className="flex gap-2 items-center">
+                            <input
+                              type="color"
+                              value={globalEmbedColor}
+                              onChange={(e) => setGlobalEmbedColor(e.target.value)}
+                              className="h-8 w-12 rounded cursor-pointer bg-transparent border-0 p-0"
+                            />
+                            <input
+                              type="text"
+                              value={globalEmbedColor}
+                              onChange={(e) => setGlobalEmbedColor(e.target.value)}
+                              className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white font-mono uppercase focus:outline-none focus:border-purple-500/50"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-zinc-400 uppercase">Embed Title</label>
+                        <input
+                          type="text"
+                          value={goodbyeTitle}
+                          onChange={(e) => setGoodbyeTitle(e.target.value)}
+                          placeholder="Goodbye from {server}!"
+                          className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-zinc-400 uppercase">Embed Description</label>
+                        <textarea
+                          rows={3}
+                          value={goodbyeDescription}
+                          onChange={(e) => setGoodbyeDescription(e.target.value)}
+                          placeholder="Goodbye {user}! We are sad to see you go."
+                          className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50 resize-none"
+                        />
+                        <div className="text-[10px] text-zinc-500">
+                          Available variables: <code className="text-purple-400">{"{user}"}</code>, <code className="text-purple-400">{"{server}"}</code>, <code className="text-purple-400">{"{count}"}</code>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Image URL (Optional)</label>
+                          <input
+                            type="text"
+                            value={goodbyeImageUrl}
+                            onChange={(e) => setGoodbyeImageUrl(e.target.value)}
+                            placeholder="https://example.com/image.png"
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Thumbnail URL (Optional)</label>
+                          <input
+                            type="text"
+                            value={goodbyeThumbnailUrl}
+                            onChange={(e) => setGoodbyeThumbnailUrl(e.target.value)}
+                            placeholder="https://example.com/icon.png"
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 py-2">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" className="sr-only peer" checked={goodbyeWithMemberCount} onChange={(e) => setGoodbyeWithMemberCount(e.target.checked)} />
+                          <div className="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-500"></div>
+                        </label>
+                        <span className="text-xs font-bold text-zinc-300">Include Server Member Count in Footer</span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isGoodbyeSubmit}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-purple-600 px-5 py-3 text-xs font-bold text-white hover:bg-purple-700 disabled:opacity-50 transition-all shadow-lg shadow-purple-600/20"
+                      >
+                        {isGoodbyeSubmit ? "Saving Configuration..." : "Save Goodbye Configuration"}
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Discord Goodbye Embed Preview */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <h3 className="text-xs font-bold text-zinc-400 uppercase flex items-center gap-1.5">
+                      <Volume2 className="h-3.5 w-3.5 text-purple-500" />
+                      <span>Live Discord Preview</span>
+                    </h3>
+
+                    {/* Discord message container mock */}
+                    <div className="p-4 rounded-xl bg-[#2b2d31] border border-black/20 text-sm font-sans space-y-2 select-none shadow-lg">
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 rounded-full bg-[#ef4444]/15 flex items-center justify-center text-red-500 font-bold border border-red-500/20 shrink-0">
+                          G
+                        </div>
+                        <div className="space-y-2.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-white text-xs hover:underline cursor-pointer">GHOST CORPORATION</span>
+                            <span className="bg-[#5865f2] text-[9px] text-white px-1.5 py-0.5 rounded font-medium scale-90">BOT</span>
+                            <span className="text-[10px] text-zinc-400">Today at 9:00 PM</span>
+                          </div>
+                          
+                          <p className="text-zinc-300 text-xs font-medium">
+                            Goodbye, <span className="text-[#c9cdfb] bg-[#5865f2]/20 hover:bg-[#5865f2]/40 cursor-pointer rounded px-0.5">@OldMember</span>!
+                          </p>
+
+                          {/* Embed Card */}
+                          <div className="border-l-4 bg-[#1e1f22] rounded max-w-[430px] flex" style={{ borderLeftColor: globalEmbedColor }}>
+                            <div className="p-4 w-full space-y-3">
+                              <div className="flex justify-between gap-4">
+                                <div className="space-y-2 flex-1">
+                                  <h4 className="text-sm font-bold text-white leading-normal">
+                                    {goodbyeTitle.replace(/{server}/g, "Ghost Network").replace(/{user}/g, "@OldMember").replace(/{count}/g, "1,336") || "Goodbye!"}
+                                  </h4>
+                                  <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+                                    {goodbyeDescription.replace(/{server}/g, "Ghost Network").replace(/{user}/g, "<@123456>").replace(/{count}/g, "1,336") || "Goodbye!"}
+                                  </p>
+                                </div>
+                                {goodbyeThumbnailUrl && (
+                                  <img src={goodbyeThumbnailUrl} alt="Thumbnail" className="w-16 h-16 rounded-lg object-cover bg-black/20 shrink-0" onError={(e) => e.currentTarget.style.display = 'none'} />
+                                )}
+                              </div>
+                              {goodbyeImageUrl && (
+                                <img src={goodbyeImageUrl} alt="Main" className="w-full rounded-lg object-cover bg-black/20 max-h-[250px]" onError={(e) => e.currentTarget.style.display = 'none'} />
+                              )}
+                              {goodbyeWithMemberCount && (
+                                <div className="flex items-center gap-2 pt-2">
+                                  <div className="w-5 h-5 rounded-full bg-[#313338] flex items-center justify-center border border-white/5">
+                                    <Users className="w-3 h-3 text-zinc-400" />
+                                  </div>
+                                  <span className="text-[10px] font-medium text-zinc-400">We now have 1,336 members</span>
                                 </div>
                               )}
                             </div>

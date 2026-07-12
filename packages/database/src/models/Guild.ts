@@ -103,6 +103,15 @@ export interface IGuild extends Document {
     thumbnailUrl?: string;
     withMemberCount?: boolean;
   };
+  goodbyeConfig?: {
+    enabled: boolean;
+    channelId: string;
+    title: string;
+    description: string;
+    imageUrl?: string;
+    thumbnailUrl?: string;
+    withMemberCount?: boolean;
+  };
   musicConfig?: {
     enabled: boolean;
     voiceChannelIds: string[];
@@ -220,6 +229,15 @@ const GuildSchema = new Schema<IGuild>(
       channelId: { type: String, default: "" },
       title: { type: String, default: "Welcome to {server}!" },
       description: { type: String, default: "Welcome {user}! We are glad to have you here." },
+      imageUrl: { type: String, default: "" },
+      thumbnailUrl: { type: String, default: "" },
+      withMemberCount: { type: Boolean, default: true },
+    },
+    goodbyeConfig: {
+      enabled: { type: Boolean, default: false },
+      channelId: { type: String, default: "" },
+      title: { type: String, default: "Goodbye from {server}!" },
+      description: { type: String, default: "Goodbye {user}! We are sad to see you go." },
       imageUrl: { type: String, default: "" },
       thumbnailUrl: { type: String, default: "" },
       withMemberCount: { type: Boolean, default: true },

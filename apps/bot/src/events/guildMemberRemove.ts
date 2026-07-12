@@ -1,9 +1,61 @@
-import { GuildMember, PartialGuildMember } from "discord.js";
+import { GuildMember, PartialGuildMember, TextChannel } from "discord.js";
 import { handleAntiNuke } from "../shield/antiNuke";
+import { Guild as GuildModel } from "@ghost-corp/database";
+import { createBaseEmbed } from "../utils/embed";
 
 export async function handleGuildMemberRemove(member: GuildMember | PartialGuildMember) {
   if (!member.guild) return;
   await handleAntiNuke(member.guild, "MEMBER_KICK", member.id).catch(() => {});
+
+  // Fetch guild config for goodbye message
+  try {
+    const dbGuild = await GuildModel.findOne({ guildId: member.guild.id });
+    if (!dbGuild || !dbGuild.goodbyeConfig || !dbGuild.goodbyeConfig.enabled) {
+      return;
+    }
+
+    const config = dbGuild.goodbyeConfig;
+    if (!config.channelId) return;
+
+    const channel = member.guild.channels.cache.get(config.channelId) as TextChannel;
+    if (!channel || !channel.isTextBased()) return;
+
+    const embed = createBaseEmbed(dbGuild.globalEmbedColor);
+
+    if (config.title) {
+      embed.setTitle(
+        config.title
+          .replace(/{user}/g, member.user.username)
+          .replace(/{server}/g, member.guild.name)
+          .replace(/{count}/g, member.guild.memberCount.toString())
+      );
+    }
+
+    if (config.description) {
+      embed.setDescription(
+        config.description
+          .replace(/{user}/g, member.toString())
+          .replace(/{server}/g, member.guild.name)
+          .replace(/{count}/g, member.guild.memberCount.toString())
+      );
+    }
+
+    if (config.imageUrl) {
+      embed.setImage(config.imageUrl);
+    }
+
+    if (config.thumbnailUrl) {
+      embed.setThumbnail(config.thumbnailUrl);
+    }
+
+    if (config.withMemberCount) {
+      embed.setFooter({ text: `We now have ${member.guild.memberCount} members` });
+    }
+
+    await channel.send({ content: `${member.toString()}`, embeds: [embed] }).catch(() => {});
+  } catch (err) {
+    console.error("Failed to send goodbye message:", err);
+  }
 }
 
 export default handleGuildMemberRemove;
