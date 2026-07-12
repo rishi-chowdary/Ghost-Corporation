@@ -56,10 +56,6 @@ export async function handleGuildMemberAdd(member: GuildMember) {
     }
 
     const config = dbGuild.welcomeConfig;
-    if (!config.channelId) return;
-
-    const channel = member.guild.channels.cache.get(config.channelId) as TextChannel;
-    if (!channel || !channel.isTextBased()) return;
 
     const embed = createBaseEmbed(dbGuild.globalEmbedColor);
 
@@ -93,7 +89,17 @@ export async function handleGuildMemberAdd(member: GuildMember) {
       embed.setFooter({ text: `You are the ${member.guild.memberCount}th member` });
     }
 
-    await channel.send({ content: `${member.toString()}`, embeds: [embed] }).catch(() => {});
+    // Send to channel if configured
+    if (config.channelId) {
+      try {
+        const channel = await member.guild.channels.fetch(config.channelId) as TextChannel;
+        if (channel && channel.isTextBased()) {
+          await channel.send({ content: `${member.toString()}`, embeds: [embed] });
+        }
+      } catch (err) {
+        console.error("Failed to fetch welcome channel or send message:", err);
+      }
+    }
   } catch (err) {
     console.error("Failed to send welcome message:", err);
   }

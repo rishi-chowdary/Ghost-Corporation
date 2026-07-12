@@ -15,10 +15,6 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
     }
 
     const config = dbGuild.goodbyeConfig;
-    if (!config.channelId) return;
-
-    const channel = member.guild.channels.cache.get(config.channelId) as TextChannel;
-    if (!channel || !channel.isTextBased()) return;
 
     const embed = createBaseEmbed(dbGuild.globalEmbedColor);
 
@@ -28,7 +24,7 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
     if (config.title) {
       embed.setTitle(
         config.title
-          .replace(/{user}/g, member.user.username || "Unknown")
+          .replace(/{user}/g, member.user?.username || "Unknown")
           .replace(/{server}/g, member.guild.name)
           .replace(/{count}/g, member.guild.memberCount.toString())
           .replace(/{inviter}/g, inviterString)
@@ -57,8 +53,17 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
       embed.setFooter({ text: `We now have ${member.guild.memberCount} members` });
     }
 
-    // Send to channel
-    await channel.send({ content: `${member.toString()}`, embeds: [embed] }).catch(() => {});
+    // Send to channel if configured
+    if (config.channelId) {
+      try {
+        const channel = await member.guild.channels.fetch(config.channelId) as TextChannel;
+        if (channel && channel.isTextBased()) {
+          await channel.send({ content: `${member.toString()}`, embeds: [embed] });
+        }
+      } catch (err) {
+        console.error("Failed to fetch goodbye channel or send message:", err);
+      }
+    }
 
     // Send DM to the user
     await member.send({ content: `You left **${member.guild.name}**`, embeds: [embed] }).catch(() => {
