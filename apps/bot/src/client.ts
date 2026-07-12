@@ -12,6 +12,8 @@ import { handleChannelUpdate } from "./events/channelUpdate";
 import { handleRoleCreate } from "./events/roleCreate";
 import { handleRoleUpdate } from "./events/roleUpdate";
 import { handleGuildUpdate } from "./events/guildUpdate";
+import { handleInviteCreate } from "./events/inviteCreate";
+import { handleInviteDelete } from "./events/inviteDelete";
 
 // Commands
 import { pingCommand } from "./commands/ping";
@@ -48,6 +50,7 @@ export class GhostClient extends Client {
           GatewayIntentBits.GuildMessages,
           GatewayIntentBits.MessageContent, // Required for prefix triggers, anti-spam, and anti-link
           GatewayIntentBits.GuildVoiceStates,
+          GatewayIntentBits.GuildInvites, // Required for invite tracking
         ],
       }
     );
@@ -118,6 +121,14 @@ export class GhostClient extends Client {
 
     this.on("guildUpdate", (oldGuild, newGuild) => {
       handleGuildUpdate(oldGuild, newGuild).catch((err) => logger.error({ err }, "Unhandled error during guildUpdate hook"));
+    });
+
+    this.on("inviteCreate", (invite) => {
+      handleInviteCreate(invite).catch((err) => logger.error({ err }, "Unhandled error during inviteCreate hook"));
+    });
+
+    this.on("inviteDelete", (invite) => {
+      handleInviteDelete(invite as any).catch((err) => logger.error({ err }, "Unhandled error during inviteDelete hook"));
     });
   }
 

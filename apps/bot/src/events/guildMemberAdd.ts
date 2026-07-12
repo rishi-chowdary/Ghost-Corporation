@@ -1,8 +1,9 @@
 import { GuildMember, TextChannel } from "discord.js";
 import { handleAntiRaid } from "../shield/antiRaid";
 import { handleAntiNuke } from "../shield/antiNuke";
-import { Guild as GuildModel } from "@ghost-corp/database";
+import { Guild as GuildModel, JoinRecord } from "@ghost-corp/database";
 import { createBaseEmbed } from "../utils/embed";
+import { inviteCache } from "../utils/inviteTracker";
 
 export async function handleGuildMemberAdd(member: GuildMember) {
   if (member.user.bot) {
@@ -12,6 +13,40 @@ export async function handleGuildMemberAdd(member: GuildMember) {
 
   // Send joining member to anti-raid engine
   await handleAntiRaid(member).catch(() => {});
+
+  // Track who invited the user
+  let inviterId: string | undefined = undefined;
+  let usedInviteCode: string | undefined = undefined;
+
+  try {
+    const cachedInvites = inviteCache.get(member.guild.id);
+    const newInvites = await member.guild.invites.fetch().catch(() => null);
+
+    if (cachedInvites && newInvites) {
+      const usedInvite = newInvites.find(inv => {
+        const cached = cachedInvites.get(inv.code);
+        return cached ? (inv.uses || 0) > (cached.uses || 0) : false;
+      });
+
+      if (usedInvite) {
+        inviterId = usedInvite.inviterId || usedInvite.inviter?.id;
+        usedInviteCode = usedInvite.code;
+      }
+      
+      // Update cache to latest
+      inviteCache.set(member.guild.id, newInvites);
+    }
+
+    // Save record to database
+    await JoinRecord.create({
+      guildId: member.guild.id,
+      userId: member.id,
+      inviterId: inviterId,
+      inviteCode: usedInviteCode,
+    });
+  } catch (err) {
+    console.error("Failed to track invite for member join:", err);
+  }
 
   // Fetch guild config for welcome message
   try {

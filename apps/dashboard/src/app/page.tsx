@@ -2142,7 +2142,7 @@ export default function Home() {
                           className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500/50 resize-none"
                         />
                         <div className="text-[10px] text-zinc-500">
-                          Available variables: <code className="text-purple-400">{"{user}"}</code>, <code className="text-purple-400">{"{server}"}</code>, <code className="text-purple-400">{"{count}"}</code>
+                          Available variables: <code className="text-purple-400">{"{user}"}</code>, <code className="text-purple-400">{"{server}"}</code>, <code className="text-purple-400">{"{count}"}</code>, <code className="text-purple-400">{"{inviter}"}</code>
                         </div>
                       </div>
 

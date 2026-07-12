@@ -2,6 +2,7 @@ import { GhostClient } from "./client";
 import { logger } from "@ghost-corp/shared";
 import { connectDatabase, connectRedis } from "@ghost-corp/database";
 import { initYoutubeTracker } from "./services/youtubeService";
+import { initializeInviteCache } from "./utils/inviteTracker";
 import dotenv from "dotenv";
 import path from "path";
 import http from "http";
@@ -40,6 +41,7 @@ async function start() {
         `Discord Gateway session established. Ready as: ${client.user?.tag || "Ghost Client"}`
       );
       initYoutubeTracker(client);
+      initializeInviteCache(client);
       // Auto-deploy slash commands
       try {
         const commandsData = client.commands.map(cmd => cmd.data.toJSON());

@@ -1,6 +1,6 @@
 import { GuildMember, PartialGuildMember, TextChannel } from "discord.js";
 import { handleAntiNuke } from "../shield/antiNuke";
-import { Guild as GuildModel } from "@ghost-corp/database";
+import { Guild as GuildModel, JoinRecord } from "@ghost-corp/database";
 import { createBaseEmbed } from "../utils/embed";
 
 export async function handleGuildMemberRemove(member: GuildMember | PartialGuildMember) {
@@ -22,12 +22,16 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
 
     const embed = createBaseEmbed(dbGuild.globalEmbedColor);
 
+    const joinRecord = await JoinRecord.findOne({ guildId: member.guild.id, userId: member.id }).sort({ createdAt: -1 });
+    const inviterString = joinRecord?.inviterId ? `<@${joinRecord.inviterId}>` : "an unknown user";
+
     if (config.title) {
       embed.setTitle(
         config.title
-          .replace(/{user}/g, member.user.username)
+          .replace(/{user}/g, member.user.username || "Unknown")
           .replace(/{server}/g, member.guild.name)
           .replace(/{count}/g, member.guild.memberCount.toString())
+          .replace(/{inviter}/g, inviterString)
       );
     }
 
@@ -37,6 +41,7 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
           .replace(/{user}/g, member.toString())
           .replace(/{server}/g, member.guild.name)
           .replace(/{count}/g, member.guild.memberCount.toString())
+          .replace(/{inviter}/g, inviterString)
       );
     }
 
@@ -52,7 +57,13 @@ export async function handleGuildMemberRemove(member: GuildMember | PartialGuild
       embed.setFooter({ text: `We now have ${member.guild.memberCount} members` });
     }
 
+    // Send to channel
     await channel.send({ content: `${member.toString()}`, embeds: [embed] }).catch(() => {});
+
+    // Send DM to the user
+    await member.send({ content: `You left **${member.guild.name}**`, embeds: [embed] }).catch(() => {
+      // User might have DMs disabled or the bot might be blocked
+    });
   } catch (err) {
     console.error("Failed to send goodbye message:", err);
   }
