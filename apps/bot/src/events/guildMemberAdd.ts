@@ -20,14 +20,22 @@ export async function handleGuildMemberAdd(member: GuildMember) {
 
   try {
     const cachedInvites = inviteCache.get(member.guild.id);
+    // Add delay to ensure Discord's API has updated the invite uses count
+    await new Promise(resolve => setTimeout(resolve, 1500));
     const newInvites = await member.guild.invites.fetch().catch(() => null);
 
     if (cachedInvites && newInvites) {
-      const usedInvite = newInvites.find(inv => {
+      let usedInvite = newInvites.find(inv => {
         const cached = cachedInvites.get(inv.code);
         if (!cached) return (inv.uses || 0) > 0;
         return (inv.uses || 0) > (cached.uses || 0);
       });
+
+      // If the invite had a max usage limit and hit it, Discord deletes it instantly.
+      // We must check if any cached invite has disappeared from the new fetched list.
+      if (!usedInvite) {
+        usedInvite = cachedInvites.find(cached => !newInvites.has(cached.code));
+      }
 
       if (usedInvite) {
         inviterId = usedInvite.inviterId || usedInvite.inviter?.id;
