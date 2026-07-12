@@ -98,6 +98,13 @@ async function handleTicketButton(interaction: any): Promise<void> {
       return;
     }
 
+    // Ensure the user has permission to view the parent channel so Discord allows them to be added to the thread
+    await targetChannel.permissionOverwrites.edit(interaction.user.id, {
+      ViewChannel: true,
+      SendMessagesInThreads: true
+    });
+
+
     // Create a private thread for the ticket
     const ticketThreadName = `Ticket: ${interaction.user.username} (${interaction.user.id})`;
     const ticketThread = await targetChannel.threads.create({
