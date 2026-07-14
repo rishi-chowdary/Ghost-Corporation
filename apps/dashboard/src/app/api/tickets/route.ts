@@ -11,7 +11,7 @@ async function ensureDatabase() {
 }
 
 /**
- * GET: Fetch ticket settings for a guild
+ * GET: Fetch ticket panels for a guild
  */
 export async function GET(req: NextRequest) {
   try {
@@ -30,32 +30,16 @@ export async function GET(req: NextRequest) {
     }
 
     const dbGuild = await Guild.findOne({ guildId });
-    const config = dbGuild?.ticketConfig || {
-      enabled: false,
-      panelChannelId: "",
-      ticketTargetChannelId: "",
-      title: "Support Tickets",
-      description: "Click the button below to open a private support ticket.",
-      buttonLabel: "Create Ticket",
-      color: "#10b981",
-      imageUrl: "",
-      thumbnailUrl: "",
-      footerText: "",
-      footerIconUrl: "",
-      authorName: "",
-      authorIconUrl: "",
-      mentions: "",
-      managerRoleId: "",
-    };
+    const panels = dbGuild?.ticketPanels || [];
 
-    return NextResponse.json({ config });
+    return NextResponse.json({ panels });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
 /**
- * POST: Update ticket settings for a guild
+ * POST: Create, Update, or Delete a ticket panel
  */
 export async function POST(req: NextRequest) {
   try {
@@ -68,14 +52,19 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { 
-      guildId, enabled, panelChannelId, ticketTargetChannelId, 
+      guildId, action, panelId, 
+      panelChannelId, ticketTargetChannelId, 
       title, description, buttonLabel,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
-      mentions, managerRoleId
+      mentions, managerRoleId, categories
     } = body;
 
     if (!guildId) {
       return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
+    }
+
+    if (!action || !["create", "update", "delete"].includes(action)) {
+      return NextResponse.json({ error: "Invalid action. Use create, update, or delete." }, { status: 400 });
     }
 
     let dbGuild = await Guild.findOne({ guildId });
@@ -83,78 +72,151 @@ export async function POST(req: NextRequest) {
       dbGuild = new Guild({ guildId });
     }
 
-    // Auto-deploy/post ticket panel to Discord if enabled and panelChannelId provided
-    if (enabled && panelChannelId) {
-      const token = process.env.DISCORD_TOKEN;
-      if (!token) {
-        return NextResponse.json({ error: "Server Configuration Error: Discord Token not configured." }, { status: 500 });
-      }
+    const token = process.env.DISCORD_TOKEN;
+    if (!token) {
+      return NextResponse.json({ error: "Server Configuration Error: Discord Token not configured." }, { status: 500 });
+    }
 
+    let discordMessageId = "";
+    
+    // Construct payload for Discord
+    const embedPayload = {
+      embeds: [
+        {
+          title: title || "Support Tickets",
+          description: description || "Click the button below to open a private support ticket.",
+          color: color ? parseInt(color.replace(/^#/, ''), 16) : 0x10b981,
+          ...(imageUrl ? { image: { url: imageUrl } } : {}),
+          ...(thumbnailUrl ? { thumbnail: { url: thumbnailUrl } } : {}),
+          ...(footerText ? { footer: { text: footerText, icon_url: footerIconUrl || undefined } } : {}),
+          ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
+        }
+      ],
+      components: [
+        {
+          type: 1,
+          components: (categories && categories.length > 0 ? categories.slice(0, 5).map((cat: any) => ({
+            type: 2,
+            style: 1,
+            label: cat.buttonLabel || "Create Ticket",
+            custom_id: `create_ticket_${panelId}_${cat.id}`,
+            emoji: { name: "🎫" }
+          })) : [
+            {
+              type: 2,
+              style: 1,
+              label: buttonLabel || "Create Ticket",
+              custom_id: `create_ticket_${panelId}_default`,
+              emoji: { name: "🎫" }
+            }
+          ])
+        }
+      ]
+    };
+
+    if (action === "create") {
+      if (!panelChannelId) return NextResponse.json({ error: "Missing panelChannelId" }, { status: 400 });
+      
       const discordRes = await fetch(`https://discord.com/api/v10/channels/${panelChannelId}/messages`, {
         method: "POST",
         headers: {
           "Authorization": `Bot ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          embeds: [
-            {
-              title: title || "Support Tickets",
-              description: description || "Click the button below to open a private support ticket.",
-              color: color ? parseInt(color.replace(/^#/, ''), 16) : 0x10b981,
-              ...(imageUrl ? { image: { url: imageUrl } } : {}),
-              ...(thumbnailUrl ? { thumbnail: { url: thumbnailUrl } } : {}),
-              ...(footerText ? { footer: { text: footerText, icon_url: footerIconUrl || undefined } } : {}),
-              ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
-            }
-          ],
-          components: [
-            {
-              type: 1,
-              components: [
-                {
-                  type: 2,
-                  style: 1, // Primary (blurple)
-                  label: buttonLabel || "Create Ticket",
-                  custom_id: "create_ticket",
-                  emoji: {
-                    name: "🎫"
-                  }
-                }
-              ]
-            }
-          ]
-        })
+        body: JSON.stringify(embedPayload)
       });
 
       if (!discordRes.ok) {
-        return NextResponse.json({
-          error: "⚠️ Ticket settings saved in DB, but failed to post the embed panel to your Discord channel. " +
-                 "Ensure the Panel Channel ID is correct, the bot is present in your server, and the bot has permissions to view and send messages in that channel."
-        }, { status: 400 });
+        return NextResponse.json({ error: "Failed to post the embed panel to your Discord channel. Check bot permissions." }, { status: 400 });
       }
+
+      const discordData = await discordRes.json();
+      discordMessageId = discordData.id;
+
+      dbGuild.ticketPanels.push({
+        panelId,
+        messageId: discordMessageId,
+        panelChannelId,
+        ticketTargetChannelId: ticketTargetChannelId || "",
+        managerRoleId: managerRoleId || "",
+        title: title || "Support Tickets",
+        description: description || "Click the button below to open a private support ticket.",
+        categories: categories || [],
+        buttonLabel: buttonLabel || "Create Ticket",
+        color: color || "#10b981",
+        imageUrl: imageUrl || "",
+        thumbnailUrl: thumbnailUrl || "",
+        footerText: footerText || "",
+        footerIconUrl: footerIconUrl || "",
+        authorName: authorName || "",
+        authorIconUrl: authorIconUrl || "",
+        mentions: mentions || "",
+      });
+
+    } else if (action === "update") {
+      const panelIndex = dbGuild.ticketPanels.findIndex((p: any) => p.panelId === panelId);
+      if (panelIndex === -1) return NextResponse.json({ error: "Panel not found" }, { status: 404 });
+      
+      const existingPanel = dbGuild.ticketPanels[panelIndex];
+      discordMessageId = existingPanel.messageId || "";
+
+      if (discordMessageId && existingPanel.panelChannelId) {
+        const discordRes = await fetch(`https://discord.com/api/v10/channels/${existingPanel.panelChannelId}/messages/${discordMessageId}`, {
+          method: "PATCH",
+          headers: {
+            "Authorization": `Bot ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(embedPayload)
+        });
+        if (!discordRes.ok) {
+          console.warn("Failed to update Discord message, it might have been deleted.");
+        }
+      }
+
+      dbGuild.ticketPanels[panelIndex] = {
+        ...existingPanel,
+        panelChannelId,
+        ticketTargetChannelId: ticketTargetChannelId || "",
+        managerRoleId: managerRoleId || "",
+        title: title || "Support Tickets",
+        description: description || "Click the button below to open a private support ticket.",
+        categories: categories || [],
+        buttonLabel: buttonLabel || "Create Ticket",
+        color: color || "#10b981",
+        imageUrl: imageUrl || "",
+        thumbnailUrl: thumbnailUrl || "",
+        footerText: footerText || "",
+        footerIconUrl: footerIconUrl || "",
+        authorName: authorName || "",
+        authorIconUrl: authorIconUrl || "",
+        mentions: mentions || "",
+      };
+
+    } else if (action === "delete") {
+      const panelIndex = dbGuild.ticketPanels.findIndex((p: any) => p.panelId === panelId);
+      if (panelIndex === -1) return NextResponse.json({ error: "Panel not found" }, { status: 404 });
+      
+      const existingPanel = dbGuild.ticketPanels[panelIndex];
+      discordMessageId = existingPanel.messageId || "";
+
+      if (discordMessageId && existingPanel.panelChannelId) {
+        const discordRes = await fetch(`https://discord.com/api/v10/channels/${existingPanel.panelChannelId}/messages/${discordMessageId}`, {
+          method: "DELETE",
+          headers: {
+            "Authorization": `Bot ${token}`,
+          }
+        });
+        if (!discordRes.ok && discordRes.status !== 404) {
+          console.warn("Failed to delete Discord message.");
+        }
+      }
+
+      dbGuild.ticketPanels.splice(panelIndex, 1);
     }
 
-    dbGuild.ticketConfig = {
-      enabled: enabled ?? false,
-      panelChannelId: panelChannelId || "",
-      ticketTargetChannelId: ticketTargetChannelId || "",
-      title: title || "Support Tickets",
-      description: description || "Click the button below to open a private support ticket.",
-      buttonLabel: buttonLabel || "Create Ticket",
-      color: color || "#10b981",
-      imageUrl: imageUrl || "",
-      thumbnailUrl: thumbnailUrl || "",
-      footerText: footerText || "",
-      footerIconUrl: footerIconUrl || "",
-      authorName: authorName || "",
-      authorIconUrl: authorIconUrl || "",
-      mentions: mentions || "",
-      managerRoleId: managerRoleId || "",
-    };
-
     await dbGuild.save();
-    return NextResponse.json({ message: "Ticket configuration saved and deployed successfully", config: dbGuild.ticketConfig });
+    return NextResponse.json({ message: "Success", panels: dbGuild.ticketPanels });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
   }

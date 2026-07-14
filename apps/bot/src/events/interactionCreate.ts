@@ -75,9 +75,33 @@ async function handleTicketButton(interaction: any): Promise<void> {
     await interaction.deferReply({ ephemeral: true });
 
     const dbGuild = await Guild.findOne({ guildId });
-    const config = dbGuild?.ticketConfig;
+    
+    // Parse customId format: create_ticket_[panelId]_[categoryId]
+    const parts = interaction.customId.split("_");
+    let panelId: string | undefined;
+    let categoryId: string | undefined;
 
-    if (!config || !config.enabled || !config.ticketTargetChannelId) {
+    if (parts.length >= 4) {
+      panelId = parts[2];
+      categoryId = parts.slice(3).join("_");
+    } else if (parts.length === 3) {
+      categoryId = parts[2];
+    }
+
+    let config: any = undefined;
+    if (panelId) {
+      config = dbGuild?.ticketPanels?.find((p: any) => p.panelId === panelId);
+    }
+    // Fallback to global config for legacy buttons
+    if (!config) {
+      config = dbGuild?.ticketConfig;
+    }
+
+    // We check either if global ticket system is enabled (legacy), or if the panel is found (new system)
+    const isLegacyConfig = config === dbGuild?.ticketConfig;
+    const isSystemActive = isLegacyConfig ? config?.enabled : !!config;
+
+    if (!isSystemActive || !config.ticketTargetChannelId) {
       await interaction.editReply(
         "⚠️ **The ticket system is currently not active or fully configured.**\n" +
         "Please ask a server administrator to complete the settings in the web dashboard."
@@ -114,8 +138,19 @@ async function handleTicketButton(interaction: any): Promise<void> {
     }
 
 
+    // Extract category if available
+    let categoryName = "Ticket";
+    let embedTitle = "🎫 Support Ticket Created";
+    if (categoryId && categoryId !== "default" && config.categories && config.categories.length > 0) {
+      const cat = config.categories.find((c: any) => c.id === categoryId);
+      if (cat) {
+        categoryName = cat.name;
+        embedTitle = `🎫 ${cat.name} Ticket Created`;
+      }
+    }
+
     // Create a private thread for the ticket
-    const ticketThreadName = `Ticket: ${interaction.user.username} (${interaction.user.id})`;
+    const ticketThreadName = `${categoryName}: ${interaction.user.username} (${interaction.user.id})`;
     const ticketThread = await targetChannel.threads.create({
       name: ticketThreadName,
       autoArchiveDuration: 10080, // 1 week
@@ -129,13 +164,13 @@ async function handleTicketButton(interaction: any): Promise<void> {
 
     // Send a welcome message in the new private thread
     const welcomeEmbed = new EmbedBuilder()
-      .setTitle("🎫 Support Ticket Created")
+      .setTitle(embedTitle)
       .setDescription(`Welcome, <@${interaction.user.id}>! Please describe your issue or inquiry, and a staff member will assist you shortly.`)
       .setColor(0x10b981) // Emerald green
       .setTimestamp();
       
     const closeButton = new ButtonBuilder()
-      .setCustomId("close_ticket")
+      .setCustomId(`close_ticket_${panelId || "default"}`)
       .setLabel("Close Ticket")
       .setStyle(ButtonStyle.Danger)
       .setEmoji("🔒");
@@ -189,7 +224,17 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
       const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
       isWhitelisted = commandWhitelist.includes(interaction.user.id);
       
-      const config = (dbGuild as any)?.ticketConfig;
+      const parts = interaction.customId.split("_");
+      const panelId = parts.length >= 3 ? parts[2] : undefined;
+      
+      let config = undefined;
+      if (panelId && panelId !== "default") {
+        config = (dbGuild as any)?.ticketPanels?.find((p: any) => p.panelId === panelId);
+      }
+      if (!config) {
+        config = (dbGuild as any)?.ticketConfig;
+      }
+
       const managerRoleId = config?.managerRoleId;
       if (managerRoleId) {
         const member = interaction.member as GuildMember;
@@ -222,11 +267,11 @@ export async function handleInteraction(interaction: Interaction) {
       await handleVerificationButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling verification button click");
       });
-    } else if (interaction.customId === "create_ticket") {
+    } else if (interaction.customId.startsWith("create_ticket_")) {
       await handleTicketButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling ticket button click");
       });
-    } else if (interaction.customId === "close_ticket") {
+    } else if (interaction.customId.startsWith("close_ticket")) {
       await handleCloseTicketButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling close ticket button click");
       });

@@ -84,7 +84,12 @@ export interface IGuild extends Document {
     managerRoleId?: string;
     title: string;
     description: string;
-    buttonLabel: string;
+    categories?: {
+      id: string;
+      name: string;
+      buttonLabel: string;
+    }[];
+    buttonLabel?: string;
     color?: string;
     imageUrl?: string;
     thumbnailUrl?: string;
@@ -94,6 +99,29 @@ export interface IGuild extends Document {
     authorIconUrl?: string;
     mentions?: string;
   };
+  ticketPanels: {
+    panelId: string;
+    messageId?: string;
+    panelChannelId: string;
+    ticketTargetChannelId: string;
+    managerRoleId?: string;
+    title: string;
+    description: string;
+    categories?: {
+      id: string;
+      name: string;
+      buttonLabel: string;
+    }[];
+    buttonLabel?: string;
+    color?: string;
+    imageUrl?: string;
+    thumbnailUrl?: string;
+    footerText?: string;
+    footerIconUrl?: string;
+    authorName?: string;
+    authorIconUrl?: string;
+    mentions?: string;
+  }[];
   globalEmbedColor?: string;
   welcomeConfig?: {
     enabled: boolean;
@@ -157,6 +185,32 @@ const YoutubeFeedSchema = new Schema<IYoutubeFeed>({
   pingRole: { type: String },
 });
 
+const TicketCategorySchema = new Schema({
+  id: { type: String, required: true },
+  name: { type: String, required: true },
+  buttonLabel: { type: String, required: true },
+});
+
+const TicketPanelSchema = new Schema({
+  panelId: { type: String, required: true },
+  messageId: { type: String, default: "" },
+  panelChannelId: { type: String, default: "" },
+  ticketTargetChannelId: { type: String, default: "" },
+  managerRoleId: { type: String, default: "" },
+  title: { type: String, default: "Support Tickets" },
+  description: { type: String, default: "Click the button below to open a private support ticket." },
+  categories: { type: [TicketCategorySchema], default: [] },
+  buttonLabel: { type: String, default: "Create Ticket" },
+  color: { type: String, default: "#5865F2" },
+  imageUrl: { type: String, default: "" },
+  thumbnailUrl: { type: String, default: "" },
+  footerText: { type: String, default: "" },
+  footerIconUrl: { type: String, default: "" },
+  authorName: { type: String, default: "" },
+  authorIconUrl: { type: String, default: "" },
+  mentions: { type: String, default: "" },
+});
+
 const GuildSchema = new Schema<IGuild>(
   {
     guildId: { type: String, required: true, unique: true, index: true },
@@ -215,6 +269,7 @@ const GuildSchema = new Schema<IGuild>(
       managerRoleId: { type: String, default: "" },
       title: { type: String, default: "Support Tickets" },
       description: { type: String, default: "Click the button below to open a private support ticket." },
+      categories: { type: [TicketCategorySchema], default: [] },
       buttonLabel: { type: String, default: "Create Ticket" },
       color: { type: String, default: "#5865F2" },
       imageUrl: { type: String, default: "" },
@@ -225,6 +280,7 @@ const GuildSchema = new Schema<IGuild>(
       authorIconUrl: { type: String, default: "" },
       mentions: { type: String, default: "" },
     },
+    ticketPanels: { type: [TicketPanelSchema], default: [] },
     globalEmbedColor: { type: String, default: "#5865F2" },
     welcomeConfig: {
       enabled: { type: Boolean, default: false },

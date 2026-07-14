@@ -76,12 +76,15 @@ export default function Home() {
   const [isVerifyingSubmit, setIsVerifyingSubmit] = useState(false);
 
   // Ticket Config States
-  const [ticketEnabled, setTicketEnabled] = useState(false);
+  const [ticketPanels, setTicketPanels] = useState<any[]>([]);
+  const [editingPanelId, setEditingPanelId] = useState<string | null>(null);
+  
   const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
   const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
   const [ticketManagerRoleId, setTicketManagerRoleId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
+  const [ticketCategories, setTicketCategories] = useState<{ id: string; name: string; buttonLabel: string; }[]>([]);
   const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
   const [ticketColor, setTicketColor] = useState("#10b981");
   const [ticketImageUrl, setTicketImageUrl] = useState("");
@@ -465,22 +468,8 @@ export default function Home() {
     try {
       const res = await fetch(`/api/tickets?guildId=${MOCK_GUILD_ID}`);
       const data = await res.json();
-      if (data.config) {
-        setTicketEnabled(data.config.enabled);
-        setTicketPanelChannelId(data.config.panelChannelId || "");
-        setTicketTargetChannelId(data.config.ticketTargetChannelId || "");
-        setTicketManagerRoleId(data.config.managerRoleId || "");
-        setTicketTitle(data.config.title || "Support Tickets");
-        setTicketDescription(data.config.description || "Click the button below to open a private support ticket.");
-        setTicketButtonLabel(data.config.buttonLabel || "Create Ticket");
-        setTicketColor(data.config.color || "#10b981");
-        setTicketImageUrl(data.config.imageUrl || "");
-        setTicketThumbnailUrl(data.config.thumbnailUrl || "");
-        setTicketFooterText(data.config.footerText || "");
-        setTicketFooterIconUrl(data.config.footerIconUrl || "");
-        setTicketAuthorName(data.config.authorName || "");
-        setTicketAuthorIconUrl(data.config.authorIconUrl || "");
-        setTicketMentions(data.config.mentions || "");
+      if (data.panels) {
+        setTicketPanels(data.panels);
       }
     } catch (err) {
       console.error("Failed to fetch tickets config:", err);
@@ -595,17 +584,23 @@ export default function Home() {
     setTicketSuccess("");
 
     try {
+      const isEditing = !!editingPanelId;
+      const panelId = editingPanelId || Math.random().toString(36).substring(2, 10);
+      const action = isEditing ? "update" : "create";
+
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           guildId: MOCK_GUILD_ID,
-          enabled: ticketEnabled,
+          action,
+          panelId,
           panelChannelId: ticketPanelChannelId,
           ticketTargetChannelId: ticketTargetChannelId,
           managerRoleId: ticketManagerRoleId,
           title: ticketTitle,
           description: ticketDescription,
+          categories: ticketCategories,
           buttonLabel: ticketButtonLabel,
           color: ticketColor,
           imageUrl: ticketImageUrl,
@@ -620,15 +615,63 @@ export default function Home() {
 
       const data = await res.json();
       if (res.ok) {
-        setTicketSuccess(data.message || "Ticket panel deployed successfully.");
+        setTicketSuccess(data.message || "Ticket panel saved and deployed successfully!");
+        if (data.panels) setTicketPanels(data.panels);
+        setEditingPanelId(null); // Go back to list view
       } else {
-        setTicketError(data.error || "Failed to update tickets configuration.");
+        setTicketError(data.error || "Failed to update ticket configuration.");
       }
-    } catch (err: any) {
-      setTicketError("An unexpected error occurred");
+    } catch (err) {
+      setTicketError("Network error occurred.");
     } finally {
       setIsTicketSubmit(false);
     }
+  };
+
+  const handleDeleteTicket = async (panelId: string) => {
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          action: "delete",
+          panelId
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.panels) {
+        setTicketPanels(data.panels);
+      } else {
+        console.error(data.error);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadPanelIntoForm = (panel: any) => {
+    setEditingPanelId(panel.panelId);
+    setTicketPanelChannelId(panel.panelChannelId || "");
+    setTicketTargetChannelId(panel.ticketTargetChannelId || "");
+    setTicketManagerRoleId(panel.managerRoleId || "");
+    setTicketTitle(panel.title || "Support Tickets");
+    setTicketDescription(panel.description || "Click the button below to open a private support ticket.");
+    setTicketCategories(panel.categories || []);
+    setTicketButtonLabel(panel.buttonLabel || "Create Ticket");
+    setTicketColor(panel.color || "#10b981");
+    setTicketImageUrl(panel.imageUrl || "");
+    setTicketThumbnailUrl(panel.thumbnailUrl || "");
+    setTicketFooterText(panel.footerText || "");
+    setTicketFooterIconUrl(panel.footerIconUrl || "");
+    setTicketAuthorName(panel.authorName || "");
+    setTicketAuthorIconUrl(panel.authorIconUrl || "");
+    setTicketMentions(panel.mentions || "");
+  };
+
+  const cancelEditPanel = () => {
+    setEditingPanelId(null);
   };
 
   const handleSaveWelcome = async (e: React.FormEvent) => {
@@ -1214,16 +1257,98 @@ export default function Home() {
                       Support Ticket Config
                     </h3>
                     
+                    {!editingPanelId && ticketPanels.length === 0 ? (
+                      <div className="p-8 text-center bg-black/50 border border-white/5 rounded-2xl">
+                        <Ticket size={48} className="mx-auto text-zinc-600 mb-4" />
+                        <h4 className="text-white font-semibold mb-2">No Ticket Panels</h4>
+                        <p className="text-sm text-zinc-400 mb-6 max-w-md mx-auto">Create a ticket panel to allow your users to open private support threads directly in your server.</p>
+                        <button
+                          onClick={() => setEditingPanelId("new")}
+                          className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-all"
+                        >
+                          Create First Panel
+                        </button>
+                      </div>
+                    ) : !editingPanelId ? (
+                      <div className="space-y-4">
+                        <div className="flex justify-between items-center mb-6">
+                          <h3 className="text-sm font-semibold text-zinc-300">Published Panels ({ticketPanels.length})</h3>
+                          <button
+                            onClick={() => {
+                              // Reset form fields for new panel
+                              setTicketPanelChannelId("");
+                              setTicketTargetChannelId("");
+                              setTicketManagerRoleId("");
+                              setTicketTitle("Support Tickets");
+                              setTicketDescription("Click the button below to open a private support ticket.");
+                              setTicketCategories([]);
+                              setTicketButtonLabel("Create Ticket");
+                              setTicketColor("#10b981");
+                              setTicketImageUrl("");
+                              setTicketThumbnailUrl("");
+                              setTicketFooterText("");
+                              setTicketFooterIconUrl("");
+                              setTicketAuthorName("");
+                              setTicketAuthorIconUrl("");
+                              setTicketMentions("");
+                              setEditingPanelId("new");
+                            }}
+                            className="px-4 py-2 bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 text-xs font-semibold rounded-lg transition-all flex items-center gap-2"
+                          >
+                            <Plus size={14} /> Add New Panel
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {ticketPanels.map((panel) => {
+                            const channel = guildChannels.find(c => c.id === panel.panelChannelId);
+                            return (
+                              <div key={panel.panelId} className="p-4 bg-black/40 border border-white/5 rounded-xl hover:border-white/10 transition-all flex flex-col justify-between">
+                                <div>
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                                    <h4 className="font-semibold text-white truncate">{panel.title}</h4>
+                                  </div>
+                                  <p className="text-xs text-zinc-400 mb-4 truncate">
+                                    Channel: <span className="text-emerald-400 font-medium">#{channel?.name || "Unknown"}</span>
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2 mt-auto pt-4 border-t border-white/5">
+                                  <button
+                                    onClick={() => loadPanelIntoForm(panel)}
+                                    className="flex-1 py-1.5 bg-white/5 hover:bg-white/10 text-white text-xs font-medium rounded transition-colors"
+                                  >
+                                    Edit Panel
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      if (confirm("Are you sure you want to delete this panel? The message on Discord will also be deleted.")) {
+                                        handleDeleteTicket(panel.panelId);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-medium rounded transition-colors"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
                     <form onSubmit={handleSaveTicket} className="p-5 sm:p-6 rounded-2xl border border-white/5 bg-[#0a0a0a] shadow-xl space-y-5">
                       <div className="flex items-center justify-between pb-4 border-b border-white/5">
                         <div className="space-y-1">
-                          <label className="text-sm font-semibold text-white">Enable Ticket System</label>
-                          <p className="text-xs text-zinc-500">Allows users to create private support channels.</p>
+                          <label className="text-sm font-semibold text-white">{editingPanelId === "new" ? "Create Ticket Panel" : "Edit Ticket Panel"}</label>
+                          <p className="text-xs text-zinc-500">Configure your ticket embed and categories.</p>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input type="checkbox" className="sr-only peer" checked={ticketEnabled} onChange={(e) => setTicketEnabled(e.target.checked)} />
-                          <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-                        </label>
+                        <button
+                          type="button"
+                          onClick={cancelEditPanel}
+                          className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white bg-white/5 rounded transition-colors"
+                        >
+                          Cancel
+                        </button>
                       </div>
 
                       <div className="space-y-4 pt-2">
@@ -1287,19 +1412,68 @@ export default function Home() {
                               onChange={(e) => setTicketTitle(e.target.value)}
                               className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                             />
-                          </div>
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-zinc-300">Button Label</label>
-                            <input 
-                              type="text" 
-                              value={ticketButtonLabel}
-                              onChange={(e) => setTicketButtonLabel(e.target.value)}
-                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                            />
-                          </div>
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-3 pt-2">
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Categories (Max 5)</label>
+                          <div className="space-y-2">
+                            {ticketCategories.map((cat, idx) => (
+                              <div key={cat.id} className="flex gap-2 items-center bg-black/50 p-2 rounded-lg border border-white/5">
+                                <input
+                                  type="text"
+                                  placeholder="Prefix (e.g. Support)"
+                                  value={cat.name}
+                                  onChange={(e) => {
+                                    const newCats = [...ticketCategories];
+                                    newCats[idx].name = e.target.value;
+                                    setTicketCategories(newCats);
+                                  }}
+                                  className="w-1/3 bg-transparent border-none text-sm text-white focus:outline-none placeholder-zinc-600"
+                                />
+                                <div className="w-px h-6 bg-white/10" />
+                                <input
+                                  type="text"
+                                  placeholder="Button Label (e.g. Create Ticket)"
+                                  value={cat.buttonLabel}
+                                  onChange={(e) => {
+                                    const newCats = [...ticketCategories];
+                                    newCats[idx].buttonLabel = e.target.value;
+                                    setTicketCategories(newCats);
+                                  }}
+                                  className="flex-1 bg-transparent border-none text-sm text-white focus:outline-none placeholder-zinc-600"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setTicketCategories(ticketCategories.filter((c) => c.id !== cat.id))}
+                                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ))}
+                            {ticketCategories.length < 5 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTicketCategories([
+                                    ...ticketCategories,
+                                    { id: Math.random().toString(36).substring(7), name: "New Category", buttonLabel: "Create Ticket" },
+                                  ])
+                                }
+                                className="w-full py-2 border border-dashed border-white/20 rounded-lg text-xs font-bold text-zinc-400 hover:text-white hover:border-white/40 hover:bg-white/5 transition-all flex items-center justify-center gap-2"
+                              >
+                                <Plus className="h-3 w-3" /> Add Category
+                              </button>
+                            )}
+                          </div>
+                          {ticketCategories.length === 0 && (
+                            <p className="text-[10px] text-amber-500">
+                              No categories defined. A default button will be used.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5 pt-2">
                           <label className="text-xs font-semibold text-zinc-300">Panel Description</label>
                           <textarea 
                             rows={3}
@@ -1413,10 +1587,11 @@ export default function Home() {
                           disabled={isTicketSubmit}
                           className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-all"
                         >
-                          {isTicketSubmit ? "Deploying..." : "Save & Deploy Panel"}
+                          {isTicketSubmit ? "Saving..." : (editingPanelId === "new" ? "Create & Deploy Panel" : "Save & Update Panel")}
                         </button>
                       </div>
                     </form>
+                    )}
                   </div>
 
                   {/* Preview Panel */}
@@ -1471,10 +1646,18 @@ export default function Home() {
                           </div>
                         )}
 
-                        <div className="mt-4 pt-2">
-                          <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
-                            🎫 {ticketButtonLabel || "Create Ticket"}
-                          </button>
+                        <div className="mt-4 pt-2 flex flex-wrap gap-2">
+                          {ticketCategories.length > 0 ? (
+                            ticketCategories.map((cat) => (
+                              <button key={cat.id} disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
+                                🎫 {cat.buttonLabel || "Create Ticket"}
+                              </button>
+                            ))
+                          ) : (
+                            <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
+                              🎫 {ticketButtonLabel || "Create Ticket"}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
