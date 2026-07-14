@@ -81,6 +81,7 @@ export interface IGuild extends Document {
     enabled: boolean;
     panelChannelId: string;
     ticketTargetChannelId: string;
+    managerRoleId?: string;
     title: string;
     description: string;
     buttonLabel: string;
@@ -211,6 +212,7 @@ const GuildSchema = new Schema<IGuild>(
       enabled: { type: Boolean, default: false },
       panelChannelId: { type: String, default: "" },
       ticketTargetChannelId: { type: String, default: "" },
+      managerRoleId: { type: String, default: "" },
       title: { type: String, default: "Support Tickets" },
       description: { type: String, default: "Click the button below to open a private support ticket." },
       buttonLabel: { type: String, default: "Create Ticket" },

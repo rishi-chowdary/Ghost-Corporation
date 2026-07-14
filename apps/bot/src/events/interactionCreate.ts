@@ -104,6 +104,15 @@ async function handleTicketButton(interaction: any): Promise<void> {
       SendMessagesInThreads: true
     });
 
+    // Ensure the manager role has permission to manage and view the ticket thread
+    if (config.managerRoleId) {
+      await targetChannel.permissionOverwrites.edit(config.managerRoleId, {
+        ViewChannel: true,
+        SendMessagesInThreads: true,
+        ManageThreads: true
+      });
+    }
+
 
     // Create a private thread for the ticket
     const ticketThreadName = `Ticket: ${interaction.user.username} (${interaction.user.id})`;
@@ -174,13 +183,21 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
     const isCreator = interaction.channel.name.includes(`(${interaction.user.id})`);
     
     let isWhitelisted = false;
+    let isManager = false;
     if (interaction.guildId) {
       const dbGuild = await Guild.findOne({ guildId: interaction.guildId }).lean();
       const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
       isWhitelisted = commandWhitelist.includes(interaction.user.id);
+      
+      const config = (dbGuild as any)?.ticketConfig;
+      const managerRoleId = config?.managerRoleId;
+      if (managerRoleId) {
+        const member = interaction.member as GuildMember;
+        isManager = member?.roles?.cache?.has(managerRoleId);
+      }
     }
     
-    if (!isCreator && !isWhitelisted) {
+    if (!isCreator && !isWhitelisted && !isManager) {
       await interaction.reply({ content: "🚫 **Access Denied** — Only the ticket creator or authorized staff can close this ticket.", ephemeral: true });
       return;
     }

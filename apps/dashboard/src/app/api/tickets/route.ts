@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
       authorName: "",
       authorIconUrl: "",
       mentions: "",
+      managerRoleId: "",
     };
 
     return NextResponse.json({ config });
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
       guildId, enabled, panelChannelId, ticketTargetChannelId, 
       title, description, buttonLabel,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
-      mentions
+      mentions, managerRoleId
     } = body;
 
     if (!guildId) {
@@ -149,6 +150,7 @@ export async function POST(req: NextRequest) {
       authorName: authorName || "",
       authorIconUrl: authorIconUrl || "",
       mentions: mentions || "",
+      managerRoleId: managerRoleId || "",
     };
 
     await dbGuild.save();

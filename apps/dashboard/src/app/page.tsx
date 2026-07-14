@@ -79,6 +79,7 @@ export default function Home() {
   const [ticketEnabled, setTicketEnabled] = useState(false);
   const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
   const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
+  const [ticketManagerRoleId, setTicketManagerRoleId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
   const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
@@ -468,6 +469,7 @@ export default function Home() {
         setTicketEnabled(data.config.enabled);
         setTicketPanelChannelId(data.config.panelChannelId || "");
         setTicketTargetChannelId(data.config.ticketTargetChannelId || "");
+        setTicketManagerRoleId(data.config.managerRoleId || "");
         setTicketTitle(data.config.title || "Support Tickets");
         setTicketDescription(data.config.description || "Click the button below to open a private support ticket.");
         setTicketButtonLabel(data.config.buttonLabel || "Create Ticket");
@@ -601,6 +603,7 @@ export default function Home() {
           enabled: ticketEnabled,
           panelChannelId: ticketPanelChannelId,
           ticketTargetChannelId: ticketTargetChannelId,
+          managerRoleId: ticketManagerRoleId,
           title: ticketTitle,
           description: ticketDescription,
           buttonLabel: ticketButtonLabel,
@@ -1256,6 +1259,23 @@ export default function Home() {
                             ))}
                           </select>
                           <p className="text-[10px] text-zinc-500">The single channel where all tickets (private threads) will be generated.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Manager Role</label>
+                          <select
+                            value={ticketManagerRoleId}
+                            onChange={(e) => setTicketManagerRoleId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          >
+                            <option value="">None (Admins only)</option>
+                            {guildRoles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                @{r.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[10px] text-zinc-500">This role will be able to manage, review, chat, and close tickets.</p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
