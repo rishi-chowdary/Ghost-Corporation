@@ -584,8 +584,8 @@ export default function Home() {
     setTicketSuccess("");
 
     try {
-      const isEditing = !!editingPanelId;
-      const panelId = editingPanelId || Math.random().toString(36).substring(2, 10);
+      const isEditing = !!editingPanelId && editingPanelId !== "new";
+      const panelId = isEditing ? editingPanelId : Math.random().toString(36).substring(2, 10);
       const action = isEditing ? "update" : "create";
 
       const res = await fetch("/api/tickets", {
