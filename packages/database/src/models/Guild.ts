@@ -145,6 +145,10 @@ export interface IGuild extends Document {
     enabled: boolean;
     voiceChannelIds: string[];
   };
+  accountAgeGate?: {
+    enabled: boolean;
+    minAgeDays: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -303,6 +307,10 @@ const GuildSchema = new Schema<IGuild>(
     musicConfig: {
       enabled: { type: Boolean, default: false },
       voiceChannelIds: { type: [String], default: [] },
+    },
+    accountAgeGate: {
+      enabled: { type: Boolean, default: false },
+      minAgeDays: { type: Number, default: 2 },
     },
   },
   { timestamps: true }

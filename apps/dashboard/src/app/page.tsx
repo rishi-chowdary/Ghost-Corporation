@@ -154,6 +154,13 @@ export default function Home() {
   const [whitelistError, setWhitelistError] = useState("");
   const [whitelistSuccess, setWhitelistSuccess] = useState("");
 
+  // Account Age Gate States
+  const [ageGateEnabled, setAgeGateEnabled] = useState(false);
+  const [ageGateMinDays, setAgeGateMinDays] = useState(2);
+  const [ageGateError, setAgeGateError] = useState("");
+  const [ageGateSuccess, setAgeGateSuccess] = useState("");
+  const [isAgeGateSubmit, setIsAgeGateSubmit] = useState(false);
+
   // Authentication states
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [adminExists, setAdminExists] = useState<boolean | null>(null); // null = still checking
@@ -190,6 +197,7 @@ export default function Home() {
           fetchWhitelists();
           fetchShield();
           fetchMusic();
+          fetchAgeGate();
         } else {
           setIsAuthenticated(false);
           await checkAdminExists();
@@ -243,6 +251,7 @@ export default function Home() {
           fetchWhitelists();
           fetchShield();
           fetchMusic();
+          fetchAgeGate();
         }, 1000);
       } else {
         setAuthError(data.error || "Authentication failed. Access denied.");
@@ -281,6 +290,7 @@ export default function Home() {
           fetchGuildInfo();
           fetchWhitelists();
           fetchShield();
+          fetchAgeGate();
         }, 1000);
       } else {
         setAuthError(data.error || "Failed to create administrator account.");
@@ -310,6 +320,50 @@ export default function Home() {
       }
     } catch (err) {
       console.error("Failed to fetch shield config:", err);
+    }
+  };
+
+  const fetchAgeGate = async () => {
+    try {
+      const res = await fetch(`/api/account-age-gate?guildId=${MOCK_GUILD_ID}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.config) {
+          setAgeGateEnabled(data.config.enabled ?? false);
+          setAgeGateMinDays(data.config.minAgeDays ?? 2);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch age gate config:", err);
+    }
+  };
+
+  const handleSaveAgeGate = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setAgeGateError("");
+    setAgeGateSuccess("");
+    setIsAgeGateSubmit(true);
+    try {
+      const res = await fetch("/api/account-age-gate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: MOCK_GUILD_ID,
+          enabled: ageGateEnabled,
+          minAgeDays: ageGateMinDays,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAgeGateSuccess(data.message || "Account Age Gate saved!");
+        setTimeout(() => setAgeGateSuccess(""), 3000);
+      } else {
+        setAgeGateError(data.error || "Failed to save Account Age Gate.");
+      }
+    } catch (err) {
+      setAgeGateError("Network error occurred.");
+    } finally {
+      setIsAgeGateSubmit(false);
     }
   };
 
@@ -1210,6 +1264,76 @@ export default function Home() {
                   </div>
                 </div>
 
+                <div className="pt-2 p-5 rounded-xl border border-amber-500/20 bg-amber-500/5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-bold text-white flex items-center gap-2">
+                        <span className="text-amber-400">🔞</span>
+                        <span>Account Age Gate</span>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">NEW</span>
+                      </h3>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        Automatically kick members whose Discord account is younger than the minimum age you set.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setAgeGateEnabled(!ageGateEnabled)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        ageGateEnabled
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                          : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                      }`}
+                    >
+                      {ageGateEnabled ? "ENABLED" : "DISABLED"}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="flex-1 space-y-1.5">
+                      <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Minimum Account Age (days)
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={ageGateMinDays}
+                          onChange={(e) => setAgeGateMinDays(Math.max(1, Math.min(365, parseInt(e.target.value) || 1)))}
+                          disabled={!ageGateEnabled}
+                          className="w-28 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 disabled:opacity-40"
+                        />
+                        <span className="text-xs text-zinc-500">
+                          = <span className="text-amber-400 font-bold">{ageGateMinDays * 24}h</span>
+                          {" "}· accounts younger than this will be kicked on join
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {ageGateError && (
+                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                      ⚠️ {ageGateError}
+                    </div>
+                  )}
+                  {ageGateSuccess && (
+                    <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                      ✓ {ageGateSuccess}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      onClick={() => handleSaveAgeGate()}
+                      disabled={isAgeGateSubmit}
+                      className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
+                    >
+                      {isAgeGateSubmit ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                      Save Age Gate
+                    </button>
+                  </div>
+                </div>
+
                 <div className="pt-4 flex justify-end">
                   <button
                     onClick={handleSaveShield}
@@ -1222,6 +1346,7 @@ export default function Home() {
                 </div>
               </div>
             )}
+
 
             {/* TAB CONTENT: MODERATION */}
             {activeTab === "mod" && (

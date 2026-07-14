@@ -13,9 +13,46 @@ export async function handleAntiRaid(member: GuildMember): Promise<void> {
 
   const { shieldConfig } = dbGuild;
 
-  // 1. Alt Detection Check
+  // 1. Account Age Gate Check (configurable via dashboard)
+  const ageGate = dbGuild.accountAgeGate;
+  if (ageGate?.enabled) {
+    const minAgeDays = ageGate.minAgeDays ?? 2;
+    const minAgeMs = minAgeDays * 24 * 60 * 60 * 1000;
+    const accountAge = Date.now() - user.createdTimestamp;
+
+    if (accountAge < minAgeMs) {
+      try {
+        // Warn member in DM
+        try {
+          const dmEmbed = new EmbedBuilder()
+            .setTitle("🛡️ Ghost Shield – Account Age Gate")
+            .setDescription(`Your join request to **${guild.name}** was denied because your account is less than **${minAgeDays} day${minAgeDays !== 1 ? "s" : ""}** old.`)
+            .setColor(0xef4444)
+            .setTimestamp();
+          await user.send({ embeds: [dmEmbed] });
+        } catch {
+          logger.warn({ userId: user.id }, "Could not send Age-Gate DM");
+        }
+
+        // Kick the under-age account
+        await member.kick(`Ghost Shield: Account Age Gate (account < ${minAgeDays}d old)`);
+
+        // Log security alert
+        await logSecurityEvent(guildId, user.id, "Account Age Gate – Member Kicked", {
+          userTag: user.tag,
+          accountCreated: new Date(user.createdTimestamp).toISOString(),
+          requiredDays: minAgeDays,
+        });
+        return; // Halt further join hooks
+      } catch (err) {
+        logger.error({ err, userId: user.id }, "Failed to kick under-age account");
+      }
+    }
+  }
+
+  // 2. Alt Detection Check (legacy antiRaid flag)
   if (shieldConfig.antiRaid) {
-    const minAccountAgeMs = 48 * 60 * 60 * 1000; // 48 hours
+    const minAccountAgeMs = 48 * 60 * 60 * 1000; // 48 hours fallback
     const accountAge = Date.now() - user.createdTimestamp;
 
     if (accountAge < minAccountAgeMs) {
@@ -46,6 +83,7 @@ export async function handleAntiRaid(member: GuildMember): Promise<void> {
       }
     }
   }
+
 
   // 2. Raid Detection (Join Velocity)
   if (shieldConfig.antiRaid) {
