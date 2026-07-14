@@ -121,6 +121,8 @@ export interface IGuild extends Document {
     authorName?: string;
     authorIconUrl?: string;
     mentions?: string;
+    welcomeMessage?: string;
+    closeBtnLabel?: string;
   }[];
   globalEmbedColor?: string;
   welcomeConfig?: {
@@ -213,6 +215,8 @@ const TicketPanelSchema = new Schema({
   authorName: { type: String, default: "" },
   authorIconUrl: { type: String, default: "" },
   mentions: { type: String, default: "" },
+  welcomeMessage: { type: String, default: "" },
+  closeBtnLabel: { type: String, default: "" },
 });
 
 const GuildSchema = new Schema<IGuild>(

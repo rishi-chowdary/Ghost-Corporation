@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       panelChannelId, ticketTargetChannelId, 
       title, description, buttonLabel,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
-      mentions, managerRoleId, categories
+      mentions, managerRoleId, categories, welcomeMessage, closeBtnLabel
     } = body;
 
     if (!guildId) {
@@ -151,6 +151,8 @@ export async function POST(req: NextRequest) {
         authorName: authorName || "",
         authorIconUrl: authorIconUrl || "",
         mentions: mentions || "",
+        welcomeMessage: welcomeMessage || "",
+        closeBtnLabel: closeBtnLabel || "",
       });
 
     } else if (action === "update") {
@@ -174,8 +176,10 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Bug fix: explicitly set panelId so Mongoose required validation passes
       dbGuild.ticketPanels[panelIndex] = {
-        ...existingPanel,
+        ...existingPanel.toObject(),
+        panelId,
         panelChannelId,
         ticketTargetChannelId: ticketTargetChannelId || "",
         managerRoleId: managerRoleId || "",
@@ -191,6 +195,8 @@ export async function POST(req: NextRequest) {
         authorName: authorName || "",
         authorIconUrl: authorIconUrl || "",
         mentions: mentions || "",
+        welcomeMessage: welcomeMessage || "",
+        closeBtnLabel: closeBtnLabel || "",
       };
 
     } else if (action === "delete") {

@@ -94,6 +94,8 @@ export default function Home() {
   const [ticketAuthorName, setTicketAuthorName] = useState("");
   const [ticketAuthorIconUrl, setTicketAuthorIconUrl] = useState("");
   const [ticketMentions, setTicketMentions] = useState("");
+  const [ticketWelcomeMessage, setTicketWelcomeMessage] = useState("");
+  const [ticketCloseBtnLabel, setTicketCloseBtnLabel] = useState("");
   const [ticketError, setTicketError] = useState("");
   const [ticketSuccess, setTicketSuccess] = useState("");
   const [isTicketSubmit, setIsTicketSubmit] = useState(false);
@@ -664,6 +666,8 @@ export default function Home() {
           authorName: ticketAuthorName,
           authorIconUrl: ticketAuthorIconUrl,
           mentions: ticketMentions,
+          welcomeMessage: ticketWelcomeMessage,
+          closeBtnLabel: ticketCloseBtnLabel,
         }),
       });
 
@@ -722,6 +726,8 @@ export default function Home() {
     setTicketAuthorName(panel.authorName || "");
     setTicketAuthorIconUrl(panel.authorIconUrl || "");
     setTicketMentions(panel.mentions || "");
+    setTicketWelcomeMessage(panel.welcomeMessage || "");
+    setTicketCloseBtnLabel(panel.closeBtnLabel || "");
   };
 
   const cancelEditPanel = () => {
@@ -1704,15 +1710,52 @@ export default function Home() {
                         </div>
                         
                         <div className="space-y-1.5 pt-2 border-t border-white/5 mt-2">
-                          <label className="text-xs font-semibold text-zinc-300">Auto-Mention Tags (Roles or Users)</label>
+                          <label className="text-xs font-semibold text-zinc-300">Auto-Mention on Ticket Open</label>
                           <input 
                             type="text" 
-                            placeholder="e.g. <@123456789> <@&987654321> @everyone"
+                            placeholder="Role ID, @everyone, or @here"
                             value={ticketMentions}
                             onChange={(e) => setTicketMentions(e.target.value)}
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                           />
-                          <p className="text-[10px] text-zinc-500">These tags will be pinged inside the ticket thread when it opens.</p>
+                          <p className="text-[10px] text-zinc-500">Enter a Role ID (e.g. <code className="text-emerald-400">987654321</code>), <code className="text-emerald-400">@everyone</code>, or <code className="text-emerald-400">@here</code>. Leave blank to disable.</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5 mt-2">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Close Ticket Button Label</label>
+                            <input 
+                              type="text" 
+                              placeholder="Close Ticket"
+                              value={ticketCloseBtnLabel}
+                              onChange={(e) => setTicketCloseBtnLabel(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                            <p className="text-[10px] text-zinc-500">Label on the 🔒 button inside the ticket thread.</p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Thread Welcome Title</label>
+                            <input 
+                              type="text" 
+                              placeholder="🎫 Support Ticket Created"
+                              value=""
+                              disabled
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-zinc-600 focus:outline-none cursor-not-allowed"
+                            />
+                            <p className="text-[10px] text-zinc-600">Auto-set from category name.</p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Thread Welcome Message</label>
+                          <textarea
+                            rows={3}
+                            placeholder={`Welcome, {user}! Please describe your issue and a staff member will assist you shortly.`}
+                            value={ticketWelcomeMessage}
+                            onChange={(e) => setTicketWelcomeMessage(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 resize-none"
+                          />
+                          <p className="text-[10px] text-zinc-500">Shown inside the private ticket thread. Use <code className="text-emerald-400">{'{user}'}</code> to mention the member, <code className="text-emerald-400">{'{username}'}</code> for their name.</p>
                         </div>
                       </div>
 
@@ -1799,6 +1842,36 @@ export default function Home() {
                     <div className="pt-4 px-2 space-y-2 text-xs text-zinc-500">
                       <p>✨ When you click Save & Deploy, the bot will post this exact embed to the designated Panel Channel.</p>
                       <p>🔒 Tickets created will only be visible to the user who clicked the button and server administrators.</p>
+                    </div>
+
+                    {/* Ticket Thread Preview */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mt-4">Thread Preview (inside ticket)</h4>
+                      <div className="p-4 rounded-xl bg-[#313338] border border-[#1e1f22] shadow-xl">
+                        <div className="flex items-start gap-2 mb-3">
+                          <div className="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-xs font-bold text-white shrink-0">G</div>
+                          <div className="flex-1 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-white">GHOST 24/7</span>
+                              <span className="text-[10px] bg-indigo-500 text-white px-1.5 py-0.5 rounded font-bold">APP</span>
+                            </div>
+                            <div className="text-xs text-[#949ba4]">@YourUsername</div>
+                            <div className="ml-0 pl-3 border-l-2 rounded bg-[#2b2d31] p-3 space-y-1" style={{ borderColor: ticketColor || "#10b981" }}>
+                              <p className="text-sm font-bold text-white">🎫 Support Ticket Created</p>
+                              <p className="text-xs text-[#dbdee1]">
+                                {ticketWelcomeMessage
+                                  ? ticketWelcomeMessage.replace(/{user}/g, "@YourUsername").replace(/{username}/g, "YourUsername")
+                                  : "Welcome, @YourUsername! Please describe your issue or inquiry, and a staff member will assist you shortly."}
+                              </p>
+                            </div>
+                            <div className="mt-2">
+                              <button disabled className="px-3 py-1.5 bg-red-600 text-white text-xs font-semibold rounded opacity-90 cursor-not-allowed flex items-center gap-1.5">
+                                🔒 {ticketCloseBtnLabel || "Close Ticket"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

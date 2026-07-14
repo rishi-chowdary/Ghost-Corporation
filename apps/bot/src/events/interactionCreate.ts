@@ -163,23 +163,43 @@ async function handleTicketButton(interaction: any): Promise<void> {
     await ticketThread.members.add(interaction.user.id);
 
     // Send a welcome message in the new private thread
+    const defaultWelcome = `Welcome, <@${interaction.user.id}>! Please describe your issue or inquiry, and a staff member will assist you shortly.`;
+    const threadWelcomeText = config.welcomeMessage
+      ? config.welcomeMessage
+          .replace(/{user}/g, `<@${interaction.user.id}>`)
+          .replace(/{username}/g, interaction.user.username)
+      : defaultWelcome;
+
     const welcomeEmbed = new EmbedBuilder()
       .setTitle(embedTitle)
-      .setDescription(`Welcome, <@${interaction.user.id}>! Please describe your issue or inquiry, and a staff member will assist you shortly.`)
-      .setColor(0x10b981) // Emerald green
+      .setDescription(threadWelcomeText)
+      .setColor(config.color ? parseInt(String(config.color).replace(/^#/, ""), 16) : 0x10b981)
       .setTimestamp();
       
+    const closeLabelText = config.closeBtnLabel || "Close Ticket";
     const closeButton = new ButtonBuilder()
       .setCustomId(`close_ticket_${panelId || "default"}`)
-      .setLabel("Close Ticket")
+      .setLabel(closeLabelText)
       .setStyle(ButtonStyle.Danger)
       .setEmoji("🔒");
 
     const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton);
 
     // Construct message content including configured mentions
-    const messageContent = config.mentions 
-      ? `<@${interaction.user.id}> ${config.mentions}`
+    // mentions field can be: a role ID (snowflake), @everyone, or @here
+    let mentionStr = "";
+    if (config.mentions) {
+      const raw = String(config.mentions).trim();
+      if (raw === "@everyone" || raw === "@here") {
+        mentionStr = raw;
+      } else {
+        // Treat as role ID → format as role mention
+        mentionStr = `<@&${raw}>`;
+      }
+    }
+
+    const messageContent = mentionStr
+      ? `<@${interaction.user.id}> ${mentionStr}`
       : `<@${interaction.user.id}>`;
 
     await ticketThread.send({
