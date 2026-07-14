@@ -50,41 +50,6 @@ export async function handleAntiRaid(member: GuildMember): Promise<void> {
     }
   }
 
-  // 2. Alt Detection Check (legacy antiRaid flag)
-  if (shieldConfig.antiRaid) {
-    const minAccountAgeMs = 48 * 60 * 60 * 1000; // 48 hours fallback
-    const accountAge = Date.now() - user.createdTimestamp;
-
-    if (accountAge < minAccountAgeMs) {
-      try {
-        // Warn member in DM
-        try {
-          const dmEmbed = new EmbedBuilder()
-            .setTitle("🛡️ Ghost Shield Captcha/Alt Warning")
-            .setDescription(`Your join request to **${guild.name}** was denied because your account is less than 48 hours old.`)
-            .setColor(0xef4444)
-            .setTimestamp();
-          await user.send({ embeds: [dmEmbed] });
-        } catch {
-          logger.warn({ userId: user.id }, "Could not send Alt-Detection DM");
-        }
-
-        // Kick the alt account
-        await member.kick("Ghost Shield: Alt Detection (Account age < 48h)");
-
-        // Log security alert
-        await logSecurityEvent(guildId, user.id, "Alt Account Intercepted", {
-          userTag: user.tag,
-          accountCreated: new Date(user.createdTimestamp).toISOString(),
-        });
-        return; // Halt further join hooks
-      } catch (err) {
-        logger.error({ err, userId: user.id }, "Failed to kick alt account");
-      }
-    }
-  }
-
-
   // 2. Raid Detection (Join Velocity)
   if (shieldConfig.antiRaid) {
     let joinCount = 0;
