@@ -1412,6 +1412,16 @@ export default function Home() {
                               onChange={(e) => setTicketTitle(e.target.value)}
                               className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                             />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-zinc-300">Button Label</label>
+                            <input 
+                              type="text" 
+                              value={ticketButtonLabel}
+                              onChange={(e) => setTicketButtonLabel(e.target.value)}
+                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                          </div>
                         </div>
 
                         <div className="space-y-3 pt-2">
