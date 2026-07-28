@@ -50,57 +50,8 @@ async function start() {
       } catch (err) {
         logger.error({ err }, "Failed to auto-deploy slash commands");
       }
-
-      // Load Music Player
-      try {
-        const { initMusicPlayer } = require("./music/player");
-        const player = await initMusicPlayer(client);
-        
-        // 24/7 Music Setup Function
-        const checkAndJoinMusicChannels = async () => {
-          const { Guild } = require("@ghost-corp/database");
-          const guilds = await Guild.find({ "musicConfig.enabled": true });
-          
-          for (const dbGuild of guilds) {
-            if (dbGuild.musicConfig?.voiceChannelIds?.length) {
-              try {
-                const guild = await client.guilds.fetch(dbGuild.guildId).catch(() => null);
-                if (guild) {
-                  // Connect to all configured voice channels
-                  for (const channelId of dbGuild.musicConfig.voiceChannelIds) {
-                    const channel = await guild.channels.fetch(channelId).catch(() => null);
-                    if (channel && channel.isVoiceBased()) {
-                      const queue = player.nodes.create(guild, {
-                        selfDeaf: true,
-                        leaveOnEmpty: false,
-                        leaveOnEnd: false,
-                        leaveOnStop: false,
-                      });
-                      
-                      if (!queue.connection) {
-                        await queue.connect(channel);
-                        logger.info(`Connected to 24/7 music channel in guild ${guild.id}`);
-                      }
-                      break; // discord-player handles 1 connection per guild natively
-                    }
-                  }
-                }
-              } catch (err) {
-                logger.error({ err, guildId: dbGuild.guildId }, "Failed to connect to 24/7 voice channels");
-              }
-            }
-          }
-        };
-
-        // Run once on boot
-        await checkAndJoinMusicChannels();
-
-        // Run every 30 seconds to catch dashboard updates instantly without bot restart
-        setInterval(checkAndJoinMusicChannels, 30000);
-      } catch (err) {
-        logger.error({ err }, "Failed to initialize music player on startup");
-      }
     });
+
 
     // Dummy HTTP Server for Render free tier health checks
     const PORT = process.env.PORT || 3001;

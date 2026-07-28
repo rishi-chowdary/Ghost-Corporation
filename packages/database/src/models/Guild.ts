@@ -143,11 +143,8 @@ export interface IGuild extends Document {
     thumbnailUrl?: string;
     withMemberCount?: boolean;
   };
-  musicConfig?: {
-    enabled: boolean;
-    voiceChannelIds: string[];
-  };
   accountAgeGate?: {
+
     enabled: boolean;
     minAgeDays: number;
   };
@@ -308,11 +305,8 @@ const GuildSchema = new Schema<IGuild>(
       thumbnailUrl: { type: String, default: "" },
       withMemberCount: { type: Boolean, default: true },
     },
-    musicConfig: {
-      enabled: { type: Boolean, default: false },
-      voiceChannelIds: { type: [String], default: [] },
-    },
     accountAgeGate: {
+
       enabled: { type: Boolean, default: false },
       minAgeDays: { type: Number, default: 2 },
     },
