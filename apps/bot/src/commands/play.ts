@@ -87,14 +87,20 @@ export const playCommand: BotCommand = {
         }
       }
 
-      // Clean YouTube URLs of tracking parameters
-      if (query.includes("youtu.be") || query.includes("youtube.com")) {
-        query = query.replace(/\?si=[a-zA-Z0-9_-]+(&|$)/, "");
+      // Clean and normalize YouTube URLs (convert youtu.be shortlinks to standard watch links)
+      if (query.includes("youtu.be")) {
+        const match = query.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          query = `https://www.youtube.com/watch?v=${match[1]}`;
+        }
+      } else if (query.includes("youtube.com")) {
+        query = query.replace(/\?si=[a-zA-Z0-9_-]+(&|$)/, "?");
         query = query.replace(/&si=[a-zA-Z0-9_-]+(&|$)/, "&");
         if (query.endsWith("&") || query.endsWith("?")) {
           query = query.slice(0, -1);
         }
       }
+
 
       const isUrl = query.startsWith("http://") || query.startsWith("https://");
 

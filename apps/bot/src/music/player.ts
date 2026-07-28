@@ -22,10 +22,12 @@ export async function initMusicPlayer(client: any) {
   try {
     // Register modern Youtubei extractor for robust YouTube streaming
     await player.extractors.register(YoutubeiExtractor, {
+      overrideBridgeMode: "yt",
       streamOptions: {
         useClient: "ANDROID",
       },
     });
+
   } catch (err) {
     logger.warn({ err }, "Could not load YoutubeiExtractor, falling back to standard extractors");
   }
