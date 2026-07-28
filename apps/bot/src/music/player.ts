@@ -24,9 +24,10 @@ export async function initMusicPlayer(client: any) {
     await player.extractors.register(YoutubeiExtractor, {
       overrideBridgeMode: "yt",
       streamOptions: {
-        useClient: "ANDROID",
+        useClient: "IOS",
       },
     });
+
 
   } catch (err) {
     logger.warn({ err }, "Could not load YoutubeiExtractor, falling back to standard extractors");
