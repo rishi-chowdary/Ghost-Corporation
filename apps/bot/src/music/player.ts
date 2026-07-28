@@ -1,6 +1,6 @@
 import { Player } from "discord-player";
 import { DefaultExtractors } from "@discord-player/extractor";
-import { YoutubeiExtractor } from "discord-player-youtubei";
+import { YoutubeDLExtractor } from "./YoutubeDLExtractor";
 import { EmbedBuilder } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 
@@ -20,17 +20,10 @@ export async function initMusicPlayer(client: any) {
   player = new Player(client);
 
   try {
-    // Register modern Youtubei extractor for robust YouTube streaming
-    await player.extractors.register(YoutubeiExtractor, {
-      overrideBridgeMode: "yt",
-      streamOptions: {
-        useClient: "IOS",
-      },
-    });
-
-
+    // Register custom YoutubeDLExtractor for guaranteed 200 OK stream resolution
+    await player.extractors.register(YoutubeDLExtractor, {});
   } catch (err) {
-    logger.warn({ err }, "Could not load YoutubeiExtractor, falling back to standard extractors");
+    logger.warn({ err }, "Could not load YoutubeDLExtractor");
   }
 
   // Load standard default extractors (Spotify, SoundCloud, Apple Music, Attachment, etc.)
@@ -39,6 +32,7 @@ export async function initMusicPlayer(client: any) {
   } catch (err) {
     logger.warn({ err }, "Error loading default extractors");
   }
+
 
   // Set up event listeners for music playback
   player.events.on("playerStart", (queue: any, track: any) => {

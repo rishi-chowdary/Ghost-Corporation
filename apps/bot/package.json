@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@discord-player/extractor": "^7.2.0",
+    "@distube/ytdl-core": "^4.16.12",
     "@ghost-corp/database": "*",
     "@ghost-corp/shared": "*",
     "@snazzah/davey": "^0.1.12",
