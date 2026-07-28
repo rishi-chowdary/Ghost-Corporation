@@ -11,6 +11,7 @@ import {
 } from "discord.js";
 import { Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
+import { EMOJIS } from "../utils/emojis";
 
 export const verificationCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -72,9 +73,9 @@ export const verificationCommand: BotCommand = {
     const description = customDesc || config.description || "Click the button below to verify your account and gain access to the server.";
     const buttonLabel = customButtonLabel || config.buttonLabel || "Verify";
 
-    // Create the embed
+    // Create the embed with animated emoji header
     const embed = new EmbedBuilder()
-      .setTitle(title)
+      .setTitle(`${EMOJIS.VERIFIED} ${title}`)
       .setDescription(description)
       .setColor(0x3b82f6) // Nice blue color matching dashboard mock
       .setTimestamp();
@@ -83,8 +84,7 @@ export const verificationCommand: BotCommand = {
     const verifyButton = new ButtonBuilder()
       .setCustomId("verify_user")
       .setLabel(buttonLabel)
-      .setStyle(ButtonStyle.Success)
-      .setEmoji("✅");
+      .setStyle(ButtonStyle.Success);
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(verifyButton);
 
@@ -107,15 +107,15 @@ export const verificationCommand: BotCommand = {
         await dbGuild.save();
 
         await interaction.editReply(
-          `✅ **Verification Panel successfully deployed** in <#${targetChannel.id}>!\n\n` +
+          `${EMOJIS.SUCCESS} **Verification Panel successfully deployed** in <#${targetChannel.id}>!\n\n` +
           `*Note: Ensure you have configured the Verified Role in the web dashboard so that users receive the correct role upon clicking the button.*`
         );
       } else {
-        await interaction.editReply("⚠️ The selected channel must be a guild text channel.");
+        await interaction.editReply(`${EMOJIS.WARNING} The selected channel must be a guild text channel.`);
       }
     } catch (err: any) {
       await interaction.editReply(
-        `❌ **Failed to send verification panel**: \`${err?.message || err}\`\n` +
+        `${EMOJIS.CROSS} **Failed to send verification panel**: \`${err?.message || err}\`\n` +
         `Ensure that the bot has view/send permissions in <#${targetChannel.id}>.`
       );
     }
@@ -123,3 +123,4 @@ export const verificationCommand: BotCommand = {
 };
 
 export default verificationCommand;
+

@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCo
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
 
 export const banCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -47,7 +48,7 @@ export const banCommand: BotCommand = {
     if (member) {
       if (!member.bannable) {
         await interaction.editReply(
-          "Error: I cannot ban this user. Check my highest role position."
+          `${EMOJIS.CROSS} Error: I cannot ban this user. Check my highest role position.`
         );
         return;
       }
@@ -58,7 +59,7 @@ export const banCommand: BotCommand = {
         interaction.guild?.ownerId !== interaction.user.id
       ) {
         await interaction.editReply(
-          "Error: You do not have high enough hierarchy standing to ban this user."
+          `${EMOJIS.CROSS} Error: You do not have high enough hierarchy standing to ban this user.`
         );
         return;
       }
@@ -66,7 +67,7 @@ export const banCommand: BotCommand = {
       // Warn user via DM
       try {
         const dmEmbed = new EmbedBuilder()
-          .setTitle("🔨 Banned from Server")
+          .setTitle(`${EMOJIS.BAN} Banned from Server`)
           .setDescription(`You have been banned from **${interaction.guild?.name}**.`)
           .addFields({ name: "Reason", value: reason })
           .setColor(0xcc0000)
@@ -99,10 +100,10 @@ export const banCommand: BotCommand = {
     await logCase.save();
 
     const embed = new EmbedBuilder()
-      .setTitle("🛡️ Member Banned")
+      .setTitle(`${EMOJIS.BAN} Member Banned`)
       .setDescription(`Successfully banned ${targetUser.tag} from the server.`)
       .addFields(
-        { name: "Target ID", value: targetUser.id, inline: true },
+        { name: "Target ID", value: `\`${targetUser.id}\``, inline: true },
         { name: "Moderator", value: interaction.user.tag, inline: true },
         { name: "Reason", value: reason }
       )
@@ -110,6 +111,7 @@ export const banCommand: BotCommand = {
       .setTimestamp();
 
     await interaction.editReply({ embeds: [embed] });
+
 
     // Send copy to logs channel if configured
     const dbGuild = await Guild.findOne({ guildId });

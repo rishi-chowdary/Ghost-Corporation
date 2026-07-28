@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCo
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
 
 export const kickCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -34,14 +35,14 @@ export const kickCommand: BotCommand = {
 
     if (!member) {
       await interaction.editReply(
-        "Error: User is not present in this guild."
+        `${EMOJIS.CROSS} Error: User is not present in this guild.`
       );
       return;
     }
 
     if (!member.kickable) {
       await interaction.editReply(
-        "Error: I cannot kick this user. Check my role placement and permissions."
+        `${EMOJIS.CROSS} Error: I cannot kick this user. Check my role placement and permissions.`
       );
       return;
     }
@@ -52,7 +53,7 @@ export const kickCommand: BotCommand = {
       interaction.guild?.ownerId !== interaction.user.id
     ) {
       await interaction.editReply(
-        "Error: You do not have high enough hierarchy standing to kick this user."
+        `${EMOJIS.CROSS} Error: You do not have high enough hierarchy standing to kick this user.`
       );
       return;
     }
@@ -60,7 +61,7 @@ export const kickCommand: BotCommand = {
     // Try sending DM warning before kicking
     try {
       const dmEmbed = new EmbedBuilder()
-        .setTitle("👢 Ejected from Server")
+        .setTitle(`${EMOJIS.KICK} Ejected from Server`)
         .setDescription(`You have been kicked from **${interaction.guild?.name}**.`)
         .addFields({ name: "Reason", value: reason })
         .setColor(0xff4444)
@@ -88,10 +89,10 @@ export const kickCommand: BotCommand = {
     await logCase.save();
 
     const embed = new EmbedBuilder()
-      .setTitle("🛡️ Member Kicked")
+      .setTitle(`${EMOJIS.SHIELD} Member Kicked`)
       .setDescription(`Successfully ejected ${targetUser.tag} from the server.`)
       .addFields(
-        { name: "Target ID", value: targetUser.id, inline: true },
+        { name: "Target ID", value: `\`${targetUser.id}\``, inline: true },
         { name: "Moderator", value: interaction.user.tag, inline: true },
         { name: "Reason", value: reason }
       )
@@ -99,6 +100,7 @@ export const kickCommand: BotCommand = {
       .setTimestamp();
 
     await interaction.editReply({ embeds: [embed] });
+
 
     // Send copy to logs channel if configured
     const dbGuild = await Guild.findOne({ guildId });

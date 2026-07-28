@@ -2,6 +2,8 @@ import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCo
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
+
 
 export const warnCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -76,7 +78,7 @@ export const warnCommand: BotCommand = {
     // Notify user in DM
     try {
       const dmEmbed = new EmbedBuilder()
-        .setTitle("⚠️ Warning Notification")
+        .setTitle(`${EMOJIS.WARN} Warning Notification`)
         .setDescription(`You have been warned in **${interaction.guild?.name}**.`)
         .addFields(
           { name: "Reason", value: reason },
@@ -91,10 +93,10 @@ export const warnCommand: BotCommand = {
 
     // Send public/logs channel confirmation
     const confirmEmbed = new EmbedBuilder()
-      .setTitle("🛡️ Member Warned")
+      .setTitle(`${EMOJIS.SHIELD} Member Warned`)
       .setDescription(`Successfully warned ${targetUser} (infraction #${warningCount})`)
       .addFields(
-        { name: "User", value: `${targetUser.tag} (${targetUser.id})`, inline: true },
+        { name: "User", value: `${targetUser.tag} (\`${targetUser.id}\`)`, inline: true },
         { name: "Moderator", value: `${interaction.user.tag}`, inline: true },
         { name: "Reason", value: reason }
       )
@@ -102,6 +104,7 @@ export const warnCommand: BotCommand = {
       .setTimestamp();
 
     await interaction.editReply({ embeds: [confirmEmbed] });
+
 
     // Send copy to logs channel if configured
     const dbGuild = await Guild.findOne({ guildId });

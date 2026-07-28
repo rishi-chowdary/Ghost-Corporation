@@ -1,6 +1,7 @@
 import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
+import { EMOJIS } from "../utils/emojis";
 
 export const lockdownCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -44,7 +45,7 @@ export const lockdownCommand: BotCommand = {
 
     if (!channel || !channel.isTextBased || !channel.isTextBased() || !("permissionOverwrites" in channel)) {
       await interaction.editReply(
-        "Error: The target channel must be a valid text-based guild channel."
+        `${EMOJIS.CROSS} Error: The target channel must be a valid text-based guild channel.`
       );
       return;
     }
@@ -52,7 +53,7 @@ export const lockdownCommand: BotCommand = {
     const everyoneRole = interaction.guild?.roles.everyone;
     if (!everyoneRole) {
       await interaction.editReply(
-        "Error: Could not retrieve guild @everyone role details."
+        `${EMOJIS.CROSS} Error: Could not retrieve guild @everyone role details.`
       );
       return;
     }
@@ -79,7 +80,7 @@ export const lockdownCommand: BotCommand = {
     await logCase.save();
 
     const embed = new EmbedBuilder()
-      .setTitle(isLocking ? "🔒 Channel Locked" : "🔓 Channel Unlocked")
+      .setTitle(isLocking ? `${EMOJIS.LOCK} Channel Locked` : `${EMOJIS.UNLOCK} Channel Unlocked`)
       .setDescription(
         isLocking
           ? `This channel has been placed under lockdown by **${interaction.user.tag}**.`
@@ -93,6 +94,7 @@ export const lockdownCommand: BotCommand = {
       .setTimestamp();
 
     await interaction.editReply({ embeds: [embed] });
+
 
     // Send copy to logs channel if configured
     const dbGuild = await Guild.findOne({ guildId });

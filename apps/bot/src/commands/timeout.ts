@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCo
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
 
 export const timeoutCommand: BotCommand = {
   data: new SlashCommandBuilder()
@@ -53,14 +54,14 @@ export const timeoutCommand: BotCommand = {
 
     if (!member) {
       await interaction.editReply(
-        "Error: User is not present in this server."
+        `${EMOJIS.CROSS} Error: User is not present in this server.`
       );
       return;
     }
 
     if (!member.moderatable) {
       await interaction.editReply(
-        "Error: I cannot moderate this user. Check my role hierarchy placement."
+        `${EMOJIS.CROSS} Error: I cannot moderate this user. Check my role hierarchy placement.`
       );
       return;
     }
@@ -71,7 +72,7 @@ export const timeoutCommand: BotCommand = {
       interaction.guild?.ownerId !== interaction.user.id
     ) {
       await interaction.editReply(
-        "Error: You do not have high enough hierarchy standing to moderate this user."
+        `${EMOJIS.CROSS} Error: You do not have high enough hierarchy standing to moderate this user.`
       );
       return;
     }
@@ -86,7 +87,7 @@ export const timeoutCommand: BotCommand = {
       const maxMs = 28 * 24 * 60 * 60 * 1000;
       if (timeoutMs > maxMs) {
         await interaction.editReply(
-          "Error: Timeouts cannot exceed 28 days."
+          `${EMOJIS.CROSS} Error: Timeouts cannot exceed 28 days.`
         );
         return;
       }
@@ -115,7 +116,7 @@ export const timeoutCommand: BotCommand = {
     // Alert target in DM
     try {
       const dmEmbed = new EmbedBuilder()
-        .setTitle(isRemoving ? "🔓 Timeout Lifted" : "⏳ Isolated (Timeout)")
+        .setTitle(isRemoving ? `${EMOJIS.UNLOCK} Timeout Lifted` : `${EMOJIS.TIMEOUT} Isolated (Timeout)`)
         .setDescription(
           isRemoving
             ? `Your timeout has been removed in **${interaction.guild?.name}**.`
@@ -133,14 +134,14 @@ export const timeoutCommand: BotCommand = {
     }
 
     const embed = new EmbedBuilder()
-      .setTitle(isRemoving ? "🛡️ Timeout Lifted" : "🛡️ Member Timeout Applied")
+      .setTitle(isRemoving ? `${EMOJIS.UNLOCK} Timeout Lifted` : `${EMOJIS.TIMEOUT} Member Timeout Applied`)
       .setDescription(
         isRemoving
           ? `Successfully removed timeout for ${targetUser.tag}.`
           : `Successfully isolated ${targetUser.tag}.`
       )
       .addFields(
-        { name: "Target ID", value: targetUser.id, inline: true },
+        { name: "Target ID", value: `\`${targetUser.id}\``, inline: true },
         { name: "Moderator", value: interaction.user.tag, inline: true },
         { name: "Reason", value: reason }
       )
@@ -148,6 +149,7 @@ export const timeoutCommand: BotCommand = {
       .setTimestamp();
 
     await interaction.editReply({ embeds: [embed] });
+
 
     // Send copy to logs channel if configured
     const dbGuild = await Guild.findOne({ guildId });

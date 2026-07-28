@@ -9,6 +9,8 @@ import {
 import { AuditLog, Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
+
 
 // Time period definitions in milliseconds
 const TIME_PERIODS: Record<string, { label: string; ms: number }> = {
@@ -157,7 +159,7 @@ export const cleanCommand: BotCommand = {
       await logEntry.save().catch(() => {});
 
       const resultEmbed = new EmbedBuilder()
-        .setTitle("🧹 Channel Cleaned")
+        .setTitle(`${EMOJIS.CLEAN} Channel Cleaned`)
         .setDescription(
           `Successfully purged **${totalDeleted}** messages from <#${targetChannel.id}> sent within the last **${period.label}**.`
         )
@@ -169,6 +171,7 @@ export const cleanCommand: BotCommand = {
         )
         .setColor(0x10b981)
         .setTimestamp();
+
 
       await interaction.editReply({ embeds: [resultEmbed] });
 

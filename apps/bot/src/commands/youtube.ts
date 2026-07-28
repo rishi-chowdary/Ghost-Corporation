@@ -2,6 +2,8 @@ import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCo
 import { Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { logger } from "@ghost-corp/shared";
+import { EMOJIS } from "../utils/emojis";
+
 
 /**
  * Resolves a YouTube channel URL, handle, or username into a standard UC... channel ID.
@@ -178,7 +180,7 @@ export const youtubeCommand: BotCommand = {
       await dbGuild.save();
 
       const embed = new EmbedBuilder()
-        .setTitle("🎥 YouTube Feed Linked")
+        .setTitle(`${EMOJIS.YOUTUBE} YouTube Feed Linked`)
         .setDescription(`Successfully linked YouTube uploads to your server.`)
         .addFields(
           { name: "YouTube Channel ID", value: `\`${channelId}\``, inline: true },
@@ -199,7 +201,7 @@ export const youtubeCommand: BotCommand = {
 
       if (!channelId) {
         await interaction.editReply(
-          "⚠️ **Could not resolve YouTube Channel.** Please provide a valid channel URL or standard ID."
+          `${EMOJIS.WARNING} **Could not resolve YouTube Channel.** Please provide a valid channel URL or standard ID.`
         );
         return;
       }
@@ -211,7 +213,7 @@ export const youtubeCommand: BotCommand = {
 
       if (dbGuild.youtubeFeeds.length === initialLength) {
         await interaction.editReply(
-          `⚠️ **No linked channel found** with ID \`${channelId}\` in this server.`
+          `${EMOJIS.WARNING} **No linked channel found** with ID \`${channelId}\` in this server.`
         );
         return;
       }
@@ -219,7 +221,7 @@ export const youtubeCommand: BotCommand = {
       await dbGuild.save();
 
       const embed = new EmbedBuilder()
-        .setTitle("🎥 YouTube Feed Unlinked")
+        .setTitle(`${EMOJIS.YOUTUBE} YouTube Feed Unlinked`)
         .setDescription(`Removed YouTube channel ID \`${channelId}\` from notification targets.`)
         .setColor(0xd97706)
         .setTimestamp();
@@ -231,7 +233,7 @@ export const youtubeCommand: BotCommand = {
     if (subcommand === "list") {
       if (!dbGuild.youtubeFeeds || dbGuild.youtubeFeeds.length === 0) {
         await interaction.editReply(
-          "ℹ️ **No YouTube channels are currently linked** to this server. Use `/youtube add` to link one."
+          `${EMOJIS.YOUTUBE} **No YouTube channels are currently linked** to this server. Use \`/youtube add\` to link one.`
         );
         return;
       }
@@ -242,7 +244,7 @@ export const youtubeCommand: BotCommand = {
       }));
 
       const embed = new EmbedBuilder()
-        .setTitle("🎥 Linked YouTube Channels")
+        .setTitle(`${EMOJIS.YOUTUBE} Linked YouTube Channels`)
         .setDescription("New uploads from these channels will post automatically to their target channels:")
         .addFields(listFields)
         .setColor(0x3b82f6)
@@ -252,6 +254,7 @@ export const youtubeCommand: BotCommand = {
       await interaction.editReply({ embeds: [embed] });
       return;
     }
+
   },
 };
 
