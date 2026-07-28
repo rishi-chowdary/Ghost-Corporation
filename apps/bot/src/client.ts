@@ -28,6 +28,16 @@ import { cleanCommand } from "./commands/clean";
 import { playCommand } from "./commands/play";
 import { skipCommand } from "./commands/skip";
 import { stopCommand } from "./commands/stop";
+import { playlistCommand } from "./commands/playlist";
+import { queueCommand } from "./commands/queue";
+import { nowplayingCommand } from "./commands/nowplaying";
+import { pauseCommand } from "./commands/pause";
+import { resumeCommand } from "./commands/resume";
+import { volumeCommand } from "./commands/volume";
+import { loopCommand } from "./commands/loop";
+import { shuffleCommand } from "./commands/shuffle";
+import { seekCommand } from "./commands/seek";
+import { clearCommand } from "./commands/clear";
 
 export interface BotCommand {
   data: {
@@ -148,7 +158,18 @@ export class GhostClient extends Client {
       playCommand,
       skipCommand,
       stopCommand,
+      playlistCommand,
+      queueCommand,
+      nowplayingCommand,
+      pauseCommand,
+      resumeCommand,
+      volumeCommand,
+      loopCommand,
+      shuffleCommand,
+      seekCommand,
+      clearCommand,
     ];
+
 
     for (const command of commandList) {
       this.commands.set(command.data.name, command);

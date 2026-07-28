@@ -5,3 +5,5 @@ export * from "./models/User";
 export * from "./models/AuditLog";
 export * from "./models/DashboardUser";
 export * from "./models/JoinRecord";
+export * from "./models/Playlist";
+
