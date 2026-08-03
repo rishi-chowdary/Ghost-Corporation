@@ -1112,16 +1112,16 @@ export default function Home() {
 
           <div className="glass-card rounded-2xl p-6 border border-zinc-800/80 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
             {/* Custom Tab Switcher */}
-            <div className="flex flex-wrap gap-2 border-b border-white/5 pb-4 mb-6">
+            <div className="flex overflow-x-auto gap-2.5 border-b border-white/10 pb-4 mb-8 no-scrollbar scroll-smooth">
               {[
-                { id: "shield", label: "Ghost Shield", icon: Shield },
-                { id: "mod", label: "Moderation", icon: Hammer },
-                { id: "tickets", label: "Tickets", icon: Ticket },
-                { id: "youtube", label: "YouTube Sync", icon: YoutubeIcon },
-                { id: "verification", label: "Verification Gate", icon: UserCheck },
-                { id: "welcome", label: "Welcome", icon: Sparkles },
-                { id: "goodbye", label: "Goodbye", icon: Sparkles },
-                { id: "whitelists", label: "Whitelists", icon: Users },
+                { id: "shield", label: "Ghost Shield", icon: Shield, badge: "DEFENSE", color: "from-red-600 to-rose-600 shadow-red-600/30" },
+                { id: "mod", label: "Moderation", icon: Hammer, badge: "AUTO", color: "from-amber-600 to-orange-600 shadow-amber-600/30" },
+                { id: "tickets", label: "Tickets", icon: Ticket, badge: "V2", color: "from-emerald-600 to-teal-600 shadow-emerald-600/30" },
+                { id: "youtube", label: "YouTube Sync", icon: YoutubeIcon, badge: "LIVE", color: "from-red-600 to-red-700 shadow-red-600/30" },
+                { id: "verification", label: "Verification Gate", icon: UserCheck, badge: "CAPTCHA", color: "from-blue-600 to-indigo-600 shadow-blue-600/30" },
+                { id: "welcome", label: "Welcome", icon: Sparkles, badge: "EMBED", color: "from-purple-600 to-pink-600 shadow-purple-600/30" },
+                { id: "goodbye", label: "Goodbye", icon: Sparkles, badge: "EMBED", color: "from-rose-600 to-red-600 shadow-rose-600/30" },
+                { id: "whitelists", label: "Whitelists", icon: Users, badge: "SOVEREIGN", color: "from-cyan-600 to-blue-600 shadow-cyan-600/30" },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1129,14 +1129,19 @@ export default function Home() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                    className={`relative flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-bold transition-all duration-300 whitespace-nowrap cursor-pointer ${
                       isActive
-                        ? "bg-red-600 text-white shadow-md shadow-red-600/20"
-                        : "text-zinc-400 hover:text-white hover:bg-white/5"
+                        ? `bg-gradient-to-r ${tab.color} text-white shadow-lg border border-white/20 scale-[1.02]`
+                        : "bg-white/[0.03] text-zinc-400 border border-white/5 hover:text-white hover:bg-white/[0.08] hover:border-white/10"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className={`h-4 w-4 ${isActive ? "text-white animate-pulse" : "text-zinc-400"}`} />
                     <span>{tab.label}</span>
+                    <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                      isActive ? "bg-black/40 text-white/90" : "bg-white/5 text-zinc-500"
+                    }`}>
+                      {tab.badge}
+                    </span>
                   </button>
                 );
               })}
