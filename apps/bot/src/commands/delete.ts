@@ -28,7 +28,12 @@ export const deleteCommand: BotCommand = {
       option
         .setName("channel")
         .setDescription("The channel to delete messages from (defaults to current channel)")
-        .addChannelTypes(ChannelType.GuildText)
+        .addChannelTypes(
+          ChannelType.GuildText,
+          ChannelType.GuildVoice,
+          ChannelType.GuildStageVoice,
+          ChannelType.GuildAnnouncement
+        )
         .setRequired(false)
     )
     .addUserOption((option) =>

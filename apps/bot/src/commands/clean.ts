@@ -46,7 +46,12 @@ export const cleanCommand: BotCommand = {
       option
         .setName("channel")
         .setDescription("The channel to clean messages from (defaults to current channel)")
-        .addChannelTypes(ChannelType.GuildText)
+        .addChannelTypes(
+          ChannelType.GuildText,
+          ChannelType.GuildVoice,
+          ChannelType.GuildStageVoice,
+          ChannelType.GuildAnnouncement
+        )
         .setRequired(false)
     )
     .addUserOption((option) =>
@@ -80,8 +85,8 @@ export const cleanCommand: BotCommand = {
 
     try {
       const channel = await interaction.guild?.channels.fetch(targetChannel.id);
-      if (!channel || channel.type !== ChannelType.GuildText) {
-        await interaction.editReply("⚠️ That channel does not exist or is not a text channel.");
+      if (!channel || !channel.isTextBased()) {
+        await interaction.editReply("⚠️ That channel does not exist or is not a text-based channel.");
         return;
       }
 
