@@ -8,6 +8,7 @@ import { lockdownCommand } from "../commands/lockdown";
 import { youtubeCommand } from "../commands/youtube";
 import { verificationCommand } from "../commands/verification";
 import { cleanCommand } from "../commands/clean";
+import { deleteCommand } from "../commands/delete";
 import dotenv from "dotenv";
 import path from "path";
 
@@ -35,6 +36,7 @@ const commands = [
   youtubeCommand.data.toJSON(),
   verificationCommand.data.toJSON(),
   cleanCommand.data.toJSON(),
+  deleteCommand.data.toJSON(),
 ];
 
 

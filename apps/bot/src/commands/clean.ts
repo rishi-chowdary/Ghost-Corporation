@@ -49,12 +49,19 @@ export const cleanCommand: BotCommand = {
           { name: "Last 1 Year", value: "1y" }
         )
     )
+    .addUserOption((option) =>
+      option
+        .setName("user")
+        .setDescription("Filter messages to delete from a specific user (optional)")
+        .setRequired(false)
+    )
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .setDMPermission(false),
 
   async execute(interaction: ChatInputCommandInteraction) {
     const targetChannel = interaction.options.getChannel("channel", true);
     const periodKey = interaction.options.getString("period", true);
+    const targetUser = interaction.options.getUser("user");
     const period = TIME_PERIODS[periodKey];
     const guildId = interaction.guildId!;
 
@@ -92,48 +99,46 @@ export const cleanCommand: BotCommand = {
           break;
         }
 
-        // Filter messages within the cutoff time
+        // Filter messages within the cutoff time and target user if specified
         const toDelete = messages.filter(
-          (msg) => msg.createdTimestamp >= cutoffTime
+          (msg) =>
+            msg.createdTimestamp >= cutoffTime &&
+            (!targetUser || msg.author.id === targetUser.id)
         );
 
-        if (toDelete.size === 0) {
-          // All remaining messages are older than cutoff — stop
-          hasMore = false;
-          break;
-        }
+        if (toDelete.size > 0) {
+          if (isBulkEligible) {
+            // Use Discord's bulk delete (max 100, only for messages < 14 days old)
+            const bulkDeletable = toDelete.filter(
+              (msg) => Date.now() - msg.createdTimestamp < BULK_DELETE_LIMIT_MS
+            );
 
-        if (isBulkEligible && period.ms <= BULK_DELETE_LIMIT_MS) {
-          // Use Discord's bulk delete (max 100, only for messages < 14 days old)
-          const bulkDeletable = toDelete.filter(
-            (msg) => Date.now() - msg.createdTimestamp < BULK_DELETE_LIMIT_MS
-          );
+            if (bulkDeletable.size > 0) {
+              await textChannel.bulkDelete(bulkDeletable, true);
+              totalDeleted += bulkDeletable.size;
+            }
 
-          if (bulkDeletable.size > 0) {
-            await textChannel.bulkDelete(bulkDeletable, true);
-            totalDeleted += bulkDeletable.size;
-          }
-
-          // Any that didn't qualify (edge case) delete individually
-          const nonBulk = toDelete.filter(
-            (msg) => Date.now() - msg.createdTimestamp >= BULK_DELETE_LIMIT_MS
-          );
-          for (const [, msg] of nonBulk) {
-            await msg.delete().catch(() => null);
-            totalDeleted++;
-            // Small delay to avoid rate limits
-            await new Promise((resolve) => setTimeout(resolve, 300));
-          }
-        } else {
-          // Messages are too old for bulk delete — must do individually
-          for (const [, msg] of toDelete) {
-            await msg.delete().catch(() => null);
-            totalDeleted++;
-            await new Promise((resolve) => setTimeout(resolve, 300));
+            // Any that didn't qualify (edge case) delete individually
+            const nonBulk = toDelete.filter(
+              (msg) => Date.now() - msg.createdTimestamp >= BULK_DELETE_LIMIT_MS
+            );
+            for (const [, msg] of nonBulk) {
+              await msg.delete().catch(() => null);
+              totalDeleted++;
+              // Small delay to avoid rate limits
+              await new Promise((resolve) => setTimeout(resolve, 300));
+            }
+          } else {
+            // Messages are too old for bulk delete — must do individually
+            for (const [, msg] of toDelete) {
+              await msg.delete().catch(() => null);
+              totalDeleted++;
+              await new Promise((resolve) => setTimeout(resolve, 300));
+            }
           }
         }
 
-        // If we received fewer than 100 messages OR all within the batch were in range, keep paginating
+        // Update lastMessageId to paginate to the next batch
         lastMessageId = messages.last()?.id;
 
         // If the oldest message in this batch is already older than cutoff, stop
@@ -152,20 +157,25 @@ export const cleanCommand: BotCommand = {
         details: {
           channelId: targetChannel.id,
           period: period.label,
+          targetUserId: targetUser?.id,
+          targetUserTag: targetUser?.tag,
           messagesDeleted: totalDeleted,
           executorTag: interaction.user.tag,
         },
       });
       await logEntry.save().catch(() => {});
 
+      const descriptionMsg = targetUser
+        ? `Successfully purged **${totalDeleted}** messages sent by **${targetUser.tag}** in <#${targetChannel.id}> within the last **${period.label}**.`
+        : `Successfully purged **${totalDeleted}** messages from <#${targetChannel.id}> sent within the last **${period.label}**.`;
+
       const resultEmbed = new EmbedBuilder()
         .setTitle(`${EMOJIS.CLEAN} Channel Cleaned`)
-        .setDescription(
-          `Successfully purged **${totalDeleted}** messages from <#${targetChannel.id}> sent within the last **${period.label}**.`
-        )
+        .setDescription(descriptionMsg)
         .addFields(
           { name: "Channel", value: `<#${targetChannel.id}>`, inline: true },
           { name: "Time Period", value: period.label, inline: true },
+          { name: "Target User", value: targetUser ? `${targetUser.tag} (<@${targetUser.id}>)` : "All Users", inline: true },
           { name: "Messages Deleted", value: `${totalDeleted}`, inline: true },
           { name: "Executed By", value: interaction.user.tag, inline: true }
         )
