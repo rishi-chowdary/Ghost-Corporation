@@ -29,13 +29,6 @@ export const cleanCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("clean")
     .setDescription("Bulk delete messages in a channel within a specified time period")
-    .addChannelOption((option) =>
-      option
-        .setName("channel")
-        .setDescription("The channel to clean messages from")
-        .addChannelTypes(ChannelType.GuildText)
-        .setRequired(true)
-    )
     .addStringOption((option) =>
       option
         .setName("period")
@@ -49,6 +42,13 @@ export const cleanCommand: BotCommand = {
           { name: "Last 1 Year", value: "1y" }
         )
     )
+    .addChannelOption((option) =>
+      option
+        .setName("channel")
+        .setDescription("The channel to clean messages from (defaults to current channel)")
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(false)
+    )
     .addUserOption((option) =>
       option
         .setName("user")
@@ -59,7 +59,7 @@ export const cleanCommand: BotCommand = {
     .setDMPermission(false),
 
   async execute(interaction: ChatInputCommandInteraction) {
-    const targetChannel = interaction.options.getChannel("channel", true);
+    const targetChannel = interaction.options.getChannel("channel") || interaction.channel;
     const periodKey = interaction.options.getString("period", true);
     const targetUser = interaction.options.getUser("user");
     const period = TIME_PERIODS[periodKey];
@@ -67,6 +67,11 @@ export const cleanCommand: BotCommand = {
 
     if (!period) {
       await interaction.reply({ content: "Invalid time period specified.", ephemeral: true });
+      return;
+    }
+
+    if (!targetChannel) {
+      await interaction.reply({ content: "Could not determine the target channel.", ephemeral: true });
       return;
     }
 

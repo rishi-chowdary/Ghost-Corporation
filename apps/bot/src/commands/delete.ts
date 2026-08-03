@@ -11,13 +11,6 @@ export const deleteCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("delete")
     .setDescription("Bulk delete messages in a channel, optionally filtered by a specific user")
-    .addChannelOption((option) =>
-      option
-        .setName("channel")
-        .setDescription("The channel to delete messages from")
-        .addChannelTypes(ChannelType.GuildText)
-        .setRequired(true)
-    )
     .addStringOption((option) =>
       option
         .setName("period")
@@ -30,6 +23,13 @@ export const deleteCommand: BotCommand = {
           { name: "Last 1 Month", value: "1mo" },
           { name: "Last 1 Year", value: "1y" }
         )
+    )
+    .addChannelOption((option) =>
+      option
+        .setName("channel")
+        .setDescription("The channel to delete messages from (defaults to current channel)")
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(false)
     )
     .addUserOption((option) =>
       option
