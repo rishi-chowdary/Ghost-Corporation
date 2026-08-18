@@ -3,6 +3,7 @@ import { logger } from "@ghost-corp/shared";
 import { connectDatabase, connectRedis } from "@ghost-corp/database";
 import { initYoutubeTracker } from "./services/youtubeService";
 import { initializeInviteCache } from "./utils/inviteTracker";
+import { EmbedBuilder, WebhookClient } from "discord.js";
 import dotenv from "dotenv";
 import path from "path";
 import http from "http";
@@ -15,6 +16,61 @@ const MONGO_URI =
   process.env.MONGO_URI || "mongodb://localhost:27017/ghost_corp";
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
+const STATUS_WEBHOOK_URL = process.env.STATUS_WEBHOOK_URL;
+const STATUS_ROLE_ID = process.env.STATUS_ROLE_ID;
+
+let isShuttingDown = false;
+
+async function notifyShutdown(reason: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  
+  logger.warn(`Shutting down due to: ${reason}`);
+  if (!STATUS_WEBHOOK_URL) return;
+
+  try {
+    const embed = new EmbedBuilder()
+      .setTitle("⚠️ Bot Offline")
+      .setDescription(`The bot is going offline.\n**Reason:** ${reason}`)
+      .setColor(0xff0000)
+      .setTimestamp();
+      
+    const webhook = new WebhookClient({ url: STATUS_WEBHOOK_URL });
+    const messageContent = STATUS_ROLE_ID ? `<@&${STATUS_ROLE_ID}>` : undefined;
+    
+    await webhook.send({ 
+      content: messageContent,
+      embeds: [embed] 
+    });
+  } catch (err) {
+    logger.error({ err }, "Failed to send shutdown webhook");
+  }
+}
+
+// Graceful shutdown handlers
+process.on("SIGINT", async () => {
+  await notifyShutdown("**Manual Stop:** The bot was manually shut down via terminal.");
+  process.exit(0);
+});
+
+process.on("SIGTERM", async () => {
+  await notifyShutdown("**System Restart/Stop:** The hosting provider (Render) is restarting or shutting down the bot.");
+  process.exit(0);
+});
+
+process.on("uncaughtException", async (error) => {
+  logger.fatal({ error }, "Uncaught Exception");
+  const details = error.stack || error.message;
+  await notifyShutdown(`**Crash (Uncaught Exception):**\n\`\`\`\n${details}\n\`\`\``);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", async (reason) => {
+  logger.fatal({ reason }, "Unhandled Rejection");
+  const details = reason instanceof Error ? (reason.stack || reason.message) : String(reason);
+  await notifyShutdown(`**Crash (Unhandled Promise Rejection):**\n\`\`\`\n${details}\n\`\`\``);
+  process.exit(1);
+});
 
 async function start() {
   logger.info("Initializing Ghost Corporation Discord client bootloader...");
