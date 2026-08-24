@@ -29,9 +29,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
     }
 
-    const dbGuild = await Guild.findOne({ guildId });
+    let dbGuild = await Guild.findOne({ guildId });
     if (!dbGuild) {
-      return NextResponse.json({ error: "Guild not found" }, { status: 404 });
+      dbGuild = new Guild({ guildId });
     }
 
     return NextResponse.json({ 

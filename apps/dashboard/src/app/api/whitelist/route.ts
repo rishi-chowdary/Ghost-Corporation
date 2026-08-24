@@ -61,9 +61,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Server missing Discord token" }, { status: 500 });
     }
 
-    const dbGuild = await Guild.findOne({ guildId });
+    let dbGuild = await Guild.findOne({ guildId });
     if (!dbGuild) {
-      return NextResponse.json({ error: "Guild not found in database" }, { status: 404 });
+      dbGuild = new Guild({ guildId });
     }
 
     const generalList = dbGuild.whitelistedUsers || [];
@@ -116,9 +116,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Server missing Discord token" }, { status: 500 });
     }
 
-    const dbGuild = await Guild.findOne({ guildId });
+    let dbGuild = await Guild.findOne({ guildId });
     if (!dbGuild) {
-      return NextResponse.json({ error: "Guild not found in database" }, { status: 404 });
+      dbGuild = new Guild({ guildId });
     }
 
     // Determine target field
