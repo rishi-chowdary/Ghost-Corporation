@@ -41,6 +41,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye">("shield");
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string }[]>([]);
+  const [clientId, setClientId] = useState<string | null>(null);
 
   const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
   const [simSteps, setSimSteps] = useState<string[]>([]);
@@ -211,6 +212,9 @@ export default function Home() {
         return;
       }
       const data = await res.json();
+      if (data.clientId) {
+        setClientId(data.clientId);
+      }
       if (data.guilds) {
         setGuildsList(data.guilds);
         if (data.guilds.length > 0 && !selectedGuildId) {
@@ -1070,6 +1074,17 @@ export default function Home() {
                       ))}
                     </select>
                   </div>
+                )}
+                {clientId && (
+                  <a
+                    href={`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=bot+applications.commands`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Bot</span>
+                  </a>
                 )}
                 <a href="#features" className="transition-colors hover:text-white">Features</a>
                 <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>

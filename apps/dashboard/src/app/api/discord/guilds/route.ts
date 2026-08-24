@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       guilds: botGuilds,
+      clientId: process.env.DISCORD_CLIENT_ID,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
