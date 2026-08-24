@@ -206,6 +206,7 @@ export default function Home() {
       }
     } catch (err) {
       setIsAuthenticated(false);
+      await checkAdminExists();
     } finally {
       setAuthLoading(false);
     }
@@ -219,6 +220,7 @@ export default function Home() {
       setAdminExists(checkData.exists);
     } catch (err) {
       console.error("Failed to check if admin exists:", err);
+      setAdminExists(false);
     }
   };
 
