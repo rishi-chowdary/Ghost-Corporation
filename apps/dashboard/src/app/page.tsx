@@ -70,6 +70,7 @@ export default function Home() {
   const [verifyEnabled, setVerifyEnabled] = useState(false);
   const [verifyChannelId, setVerifyChannelId] = useState("");
   const [verifyRoleId, setVerifyRoleId] = useState("");
+  const [verifyUnverifiedRoleId, setVerifyUnverifiedRoleId] = useState("");
   const [verifyTitle, setVerifyTitle] = useState("Server Verification Required");
   const [verifyDescription, setVerifyDescription] = useState("Click the button below to verify your account and gain access to the server.");
   const [verifyButtonLabel, setVerifyButtonLabel] = useState("Verify");
@@ -496,6 +497,7 @@ export default function Home() {
         setVerifyEnabled(data.config.enabled);
         setVerifyChannelId(data.config.channelId || "");
         setVerifyRoleId(data.config.roleId || "");
+        setVerifyUnverifiedRoleId(data.config.unverifiedRoleId || "");
         setVerifyTitle(data.config.title || "Server Verification Required");
         setVerifyDescription(data.config.description || "Click the button below to verify your account and gain access to the server.");
         setVerifyButtonLabel(data.config.buttonLabel || "Verify");
@@ -883,6 +885,7 @@ export default function Home() {
           enabled: verifyEnabled,
           channelId: verifyChannelId,
           roleId: verifyRoleId,
+          unverifiedRoleId: verifyUnverifiedRoleId,
           title: verifyTitle,
           description: verifyDescription,
           buttonLabel: verifyButtonLabel,
@@ -2130,7 +2133,7 @@ export default function Home() {
                       </div>
 
                       {/* Inputs Row */}
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="grid gap-4 sm:grid-cols-3">
                         <div className="space-y-1.5">
                           <label className="text-xs font-bold text-zinc-400 uppercase">Verification Channel</label>
                           <select
@@ -2142,6 +2145,21 @@ export default function Home() {
                             {guildChannels.map((c) => (
                               <option key={c.id} value={c.id}>
                                 #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-zinc-400 uppercase">Unverified Role</label>
+                          <select
+                            value={verifyUnverifiedRoleId}
+                            onChange={(e) => setVerifyUnverifiedRoleId(e.target.value)}
+                            className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500/50 animate-fade-in"
+                          >
+                            <option value="">Select a role (optional)...</option>
+                            {guildRoles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                @{r.name}
                               </option>
                             ))}
                           </select>

@@ -73,6 +73,7 @@ export interface IGuild extends Document {
     enabled: boolean;
     channelId: string;
     roleId: string;
+    unverifiedRoleId?: string;
     title: string;
     description: string;
     buttonLabel: string;
@@ -263,6 +264,7 @@ const GuildSchema = new Schema<IGuild>(
       enabled: { type: Boolean, default: false },
       channelId: { type: String, default: "" },
       roleId: { type: String, default: "" },
+      unverifiedRoleId: { type: String, default: "" },
       title: { type: String, default: "Server Verification Required" },
       description: { type: String, default: "Click the button below to verify your account and gain access to the server." },
       buttonLabel: { type: String, default: "Verify" },

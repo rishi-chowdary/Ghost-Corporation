@@ -57,6 +57,16 @@ export async function handleGuildMemberAdd(member: GuildMember) {
     console.error("Failed to track invite for member join:", err);
   }
 
+  // Assign Unverified Role if Verification Gate is enabled
+  try {
+    const dbGuild = await GuildModel.findOne({ guildId: member.guild.id });
+    if (dbGuild && dbGuild.verificationConfig && dbGuild.verificationConfig.enabled && dbGuild.verificationConfig.unverifiedRoleId) {
+      await member.roles.add(dbGuild.verificationConfig.unverifiedRoleId).catch(() => {});
+    }
+  } catch (err) {
+    console.error("Failed to assign unverified role:", err);
+  }
+
   // Fetch guild config for welcome message
   try {
     const dbGuild = await GuildModel.findOne({ guildId: member.guild.id });

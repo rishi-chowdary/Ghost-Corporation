@@ -37,8 +37,13 @@ async function handleVerificationButton(interaction: any): Promise<void> {
       return;
     }
 
-    // Attempt to add the role
+    // Attempt to add the verified role
     await member.roles.add(config.roleId);
+
+    // If an unverified role is configured, remove it
+    if (config.unverifiedRoleId && member.roles.cache.has(config.unverifiedRoleId)) {
+      await member.roles.remove(config.unverifiedRoleId).catch(() => {});
+    }
 
     await interaction.editReply(
       `✅ **Verification Successful!**\n` +
