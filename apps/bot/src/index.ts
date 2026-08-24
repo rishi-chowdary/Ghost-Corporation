@@ -135,14 +135,7 @@ async function start() {
 
     await client.login(DISCORD_TOKEN);
   } catch (error: any) {
-    logger.fatal(
-      { 
-        errMessage: error?.message, 
-        errStack: error?.stack,
-        error 
-      }, 
-      "Critical: Failed to login to Discord Gateway"
-    );
+    console.error("Critical: Failed to login to Discord Gateway", error);
     process.exit(1);
   }
 }
