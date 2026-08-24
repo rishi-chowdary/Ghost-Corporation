@@ -25,8 +25,6 @@ import {
   Music,
 } from "lucide-react";
 
-// Default guild ID used for preview configuration
-const MOCK_GUILD_ID = "1524643033029677116";
 
 const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -41,6 +39,8 @@ const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye">("shield");
+  const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
+  const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string }[]>([]);
 
   const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
   const [simSteps, setSimSteps] = useState<string[]>([]);
@@ -185,17 +185,7 @@ export default function Home() {
         if (data.authenticated) {
           setIsAuthenticated(true);
           setAuthUsername(data.username);
-          // Run API fetches once authenticated
-          fetchFeeds();
-          fetchVerification();
-          fetchTickets();
-          fetchWelcome();
-          fetchGoodbye();
-          fetchGuildInfo();
-          fetchWhitelists();
-          fetchShield();
-          fetchAgeGate();
-
+          fetchGuildsList();
         } else {
           setIsAuthenticated(false);
           await checkAdminExists();
@@ -212,6 +202,39 @@ export default function Home() {
     }
   };
 
+
+  const fetchGuildsList = async () => {
+    try {
+      const res = await fetch("/api/discord/guilds");
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
+      const data = await res.json();
+      if (data.guilds) {
+        setGuildsList(data.guilds);
+        if (data.guilds.length > 0 && !selectedGuildId) {
+          setSelectedGuildId(data.guilds[0].id);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch guilds list:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && selectedGuildId) {
+      fetchFeeds();
+      fetchVerification();
+      fetchTickets();
+      fetchWelcome();
+      fetchGoodbye();
+      fetchGuildInfo();
+      fetchWhitelists();
+      fetchShield();
+      fetchAgeGate();
+    }
+  }, [isAuthenticated, selectedGuildId]);
 
   const checkAdminExists = async () => {
     try {
@@ -305,7 +328,7 @@ export default function Home() {
 
   const fetchShield = async () => {
     try {
-      const res = await fetch(`/api/shield?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/shield?guildId=${selectedGuildId}`);
       if (res.ok) {
         const data = await res.json();
         setShieldSecurityLevel(data.securityLevel || "MEDIUM");
@@ -326,7 +349,7 @@ export default function Home() {
 
   const fetchAgeGate = async () => {
     try {
-      const res = await fetch(`/api/account-age-gate?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/account-age-gate?guildId=${selectedGuildId}`);
       if (res.ok) {
         const data = await res.json();
         if (data.config) {
@@ -349,7 +372,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           enabled: ageGateEnabled,
           minAgeDays: ageGateMinDays,
         }),
@@ -379,7 +402,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           securityLevel: shieldSecurityLevel,
           config: {
             antiSpam: shieldAntiSpam,
@@ -424,7 +447,7 @@ export default function Home() {
   const fetchGuildInfo = async () => {
     setIsLoadingGuildInfo(true);
     try {
-      const res = await fetch(`/api/discord/guild-info?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/discord/guild-info?guildId=${selectedGuildId}`);
       if (res.status === 401) {
         setIsAuthenticated(false);
         return;
@@ -445,7 +468,7 @@ export default function Home() {
   const fetchFeeds = async () => {
     setIsLoadingFeeds(true);
     try {
-      const res = await fetch(`/api/youtube?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/youtube?guildId=${selectedGuildId}`);
       if (res.status === 401) {
         setIsAuthenticated(false);
         return;
@@ -463,7 +486,7 @@ export default function Home() {
 
   const fetchVerification = async () => {
     try {
-      const res = await fetch(`/api/verification?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/verification?guildId=${selectedGuildId}`);
       const data = await res.json();
       if (data.config) {
         setVerifyEnabled(data.config.enabled);
@@ -480,7 +503,7 @@ export default function Home() {
 
   const fetchTickets = async () => {
     try {
-      const res = await fetch(`/api/tickets?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/tickets?guildId=${selectedGuildId}`);
       const data = await res.json();
       if (data.panels) {
         setTicketPanels(data.panels);
@@ -492,7 +515,7 @@ export default function Home() {
 
   const fetchWelcome = async () => {
     try {
-      const res = await fetch(`/api/welcome?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/welcome?guildId=${selectedGuildId}`);
       const data = await res.json();
       if (data.config) {
         setWelcomeEnabled(data.config.enabled);
@@ -513,7 +536,7 @@ export default function Home() {
 
   const fetchGoodbye = async () => {
     try {
-      const res = await fetch(`/api/goodbye?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/goodbye?guildId=${selectedGuildId}`);
       const data = await res.json();
       if (data.config) {
         setGoodbyeEnabled(data.config.enabled);
@@ -535,7 +558,7 @@ export default function Home() {
   const fetchWhitelists = async () => {
     setIsLoadingWhitelist(true);
     try {
-      const res = await fetch(`/api/whitelist?guildId=${MOCK_GUILD_ID}`);
+      const res = await fetch(`/api/whitelist?guildId=${selectedGuildId}`);
       if (res.status === 401) {
         setIsAuthenticated(false);
         return;
@@ -566,7 +589,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           action,
           listType,
           userId,
@@ -606,7 +629,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           action,
           panelId,
           panelChannelId: ticketPanelChannelId,
@@ -650,7 +673,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           action: "delete",
           panelId
         }),
@@ -703,7 +726,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           config: {
             enabled: welcomeEnabled,
             channelId: welcomeChannelId,
@@ -741,7 +764,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           config: {
             enabled: goodbyeEnabled,
             channelId: goodbyeChannelId,
@@ -786,7 +809,7 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "add",
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           channelLinkOrId: urlInput,
           discordChannelId: channelInput,
           friendlyName: friendlyNameInput,
@@ -819,7 +842,7 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "delete",
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           youtubeChannelId,
         }),
       });
@@ -852,7 +875,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          guildId: MOCK_GUILD_ID,
+          guildId: selectedGuildId,
           enabled: verifyEnabled,
           channelId: verifyChannelId,
           roleId: verifyRoleId,
@@ -1033,11 +1056,23 @@ export default function Home() {
                 </div>
               </div>
 
-              <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
+              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-400">
+                {guildsList.length > 0 && (
+                  <div className="relative flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5">
+                    <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Server:</span>
+                    <select
+                      value={selectedGuildId || ""}
+                      onChange={(e) => setSelectedGuildId(e.target.value)}
+                      className="bg-transparent text-white text-sm font-bold outline-none cursor-pointer max-w-[150px] truncate"
+                    >
+                      {guildsList.map(g => (
+                        <option key={g.id} value={g.id} className="bg-[#050508] text-white py-1">{g.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <a href="#features" className="transition-colors hover:text-white">Features</a>
-                <a href="#simulator" className="transition-colors hover:text-white">Security Lab</a>
                 <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>
-                <a href="#pricing" className="transition-colors hover:text-white">Enterprise</a>
               </nav>
 
               <div className="flex items-center gap-4">
