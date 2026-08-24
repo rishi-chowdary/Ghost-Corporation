@@ -19,6 +19,13 @@
     "lint": "npm run lint --workspaces --if-present",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
   },
+  "dependencies": {
+    "@ghost-corp/api": "*",
+    "@ghost-corp/bot": "*",
+    "@ghost-corp/dashboard": "*",
+    "@ghost-corp/database": "*",
+    "@ghost-corp/shared": "*"
+  },
   "devDependencies": {
     "prettier": "^3.2.5",
     "typescript": "^5.4.5"
