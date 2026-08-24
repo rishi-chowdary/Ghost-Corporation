@@ -50,15 +50,33 @@ async function handleVerificationButton(interaction: any): Promise<void> {
       "Error processing member verification button click"
     );
 
-    if (error.code === 50013) {
-      await interaction.editReply(
-        "❌ **Missing Permissions**: The bot was unable to assign the verified role.\n" +
-        "Server administrators must move the **GHOST CORPORATION** bot role *above* the target verified role in the Discord server settings."
-      );
-    } else {
-      await interaction.editReply(
-        "❌ An unexpected error occurred during verification. Please try again later or contact an administrator."
-      );
+    try {
+      if (interaction.deferred || interaction.replied) {
+        if (error.code === 50013) {
+          await interaction.editReply(
+            "❌ **Missing Permissions**: The bot was unable to assign the verified role.\n" +
+            "Server administrators must move the **GHOST CORPORATION** bot role *above* the target verified role in the Discord server settings."
+          ).catch(() => {});
+        } else {
+          await interaction.editReply(
+            "❌ An unexpected error occurred during verification. Please try again later or contact an administrator."
+          ).catch(() => {});
+        }
+      } else {
+        if (error.code === 50013) {
+          await interaction.reply({
+            content: "❌ **Missing Permissions**: The bot was unable to assign the verified role.\nServer administrators must move the **GHOST CORPORATION** bot role *above* the target verified role in the Discord server settings.",
+            ephemeral: true
+          }).catch(() => {});
+        } else {
+          await interaction.reply({
+            content: "❌ An unexpected error occurred during verification. Please try again later or contact an administrator.",
+            ephemeral: true
+          }).catch(() => {});
+        }
+      }
+    } catch (replyError) {
+      logger.error({ replyError }, "Failed to send error message to user");
     }
   }
 }
@@ -219,9 +237,20 @@ async function handleTicketButton(interaction: any): Promise<void> {
       { error, userId: interaction.user.id, guildId },
       "Error processing create ticket button click"
     );
-    await interaction.editReply(
-      "❌ An unexpected error occurred while creating your ticket. Please try again later or contact an administrator."
-    );
+    try {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply(
+          "❌ An unexpected error occurred while creating your ticket. Please try again later or contact an administrator."
+        ).catch(() => {});
+      } else {
+        await interaction.reply({
+          content: "❌ An unexpected error occurred while creating your ticket. Please try again later or contact an administrator.",
+          ephemeral: true
+        }).catch(() => {});
+      }
+    } catch (replyError) {
+      logger.error({ replyError }, "Failed to send error message to user");
+    }
   }
 }
 
@@ -352,10 +381,14 @@ export async function handleInteraction(interaction: Interaction) {
 
     const errorMessage =
       "There was a system error while executing this command.";
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ content: errorMessage, ephemeral: true });
-    } else {
-      await interaction.reply({ content: errorMessage, ephemeral: true });
+    try {
+      if (interaction.replied || interaction.deferred) {
+        await interaction.followUp({ content: errorMessage, ephemeral: true }).catch(() => {});
+      } else {
+        await interaction.reply({ content: errorMessage, ephemeral: true }).catch(() => {});
+      }
+    } catch (fallbackError) {
+      logger.error({ fallbackError }, "Failed to send error fallback message");
     }
   }
 }

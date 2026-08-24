@@ -79,6 +79,10 @@ async function start() {
   try {
     await connectDatabase(MONGO_URI);
     connectRedis(REDIS_URL);
+    // Warm up the database connection so the first query doesn't cause Discord interactions to timeout
+    const { Guild } = await import("@ghost-corp/database");
+    await Guild.findOne().lean().catch(() => {});
+    logger.info("Database connection warmed up successfully.");
   } catch (error) {
     logger.warn(
       { error },

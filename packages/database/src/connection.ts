@@ -15,6 +15,7 @@ export async function connectDatabase(uri: string): Promise<typeof mongoose> {
       logger.warn("MongoDB connection disconnected");
     });
 
+    mongoose.set('bufferCommands', false); // Fail fast if offline
     const conn = await mongoose.connect(uri, {
       maxPoolSize: 20, // Enterprise ready connection pool size
       serverSelectionTimeoutMS: 2000, // Fail fast in local dev if DB is offline
