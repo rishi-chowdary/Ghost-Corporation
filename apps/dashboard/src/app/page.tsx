@@ -135,6 +135,7 @@ export default function Home() {
   const [linkWhitelist, setLinkWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [exeWhitelist, setExeWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   const [commandWhitelist, setCommandWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
+  const [botWhitelist, setBotWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
   
   // Ghost Shield Config States
   const [shieldSecurityLevel, setShieldSecurityLevel] = useState<"LOW" | "MEDIUM" | "HIGH" | "MILITARY">("MEDIUM");
@@ -151,6 +152,7 @@ export default function Home() {
   const [linkInput, setLinkInput] = useState("");
   const [exeInput, setExeInput] = useState("");
   const [commandInput, setCommandInput] = useState("");
+  const [botInput, setBotInput] = useState("");
   const [whitelistError, setWhitelistError] = useState("");
   const [whitelistSuccess, setWhitelistSuccess] = useState("");
 
@@ -575,6 +577,7 @@ export default function Home() {
         setLinkWhitelist(data.link || []);
         setExeWhitelist(data.exe || []);
         setCommandWhitelist(data.command || []);
+        setBotWhitelist(data.bot || []);
       }
     } catch (err) {
       console.error("Failed to fetch whitelists:", err);
@@ -583,7 +586,7 @@ export default function Home() {
     }
   };
 
-  const handleModifyWhitelist = async (action: "add" | "delete", listType: "general" | "link" | "exe" | "command", userId: string) => {
+  const handleModifyWhitelist = async (action: "add" | "delete", listType: "general" | "link" | "exe" | "command" | "bot", userId: string) => {
     setWhitelistError("");
     setWhitelistSuccess("");
     if (action === "add" && !userId) {
@@ -607,11 +610,13 @@ export default function Home() {
         setLinkWhitelist(data.link || []);
         setExeWhitelist(data.exe || []);
         setCommandWhitelist(data.command || []);
+        setBotWhitelist(data.bot || []);
         setWhitelistSuccess(`Successfully ${action === "add" ? "added user to" : "removed user from"} whitelist!`);
         if (listType === "general") setGeneralInput("");
         if (listType === "link") setLinkInput("");
         if (listType === "exe") setExeInput("");
         if (listType === "command") setCommandInput("");
+        if (listType === "bot") setBotInput("");
       } else {
         setWhitelistError(data.error || "Failed to update whitelist.");
       }
@@ -2773,7 +2778,7 @@ export default function Home() {
                 </div>
                 {/* ──────────────────────────────────────────────────────────── */}
 
-                <div className="grid gap-6 md:grid-cols-3">
+                <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
                   
                   {/* General Whitelist */}
                   <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
@@ -2924,6 +2929,59 @@ export default function Home() {
                             <button
                               type="button"
                               onClick={() => handleModifyWhitelist("delete", "exe", user.id)}
+                              className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bot Whitelist */}
+                  <div className="p-5 rounded-xl border border-white/5 bg-[#0a0a0f] space-y-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Bot className="h-4 w-4 text-emerald-500" />
+                        <span>Bot Whitelist</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400">Bots and webhooks allowed to send messages.</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Bot/Webhook ID..."
+                        value={botInput}
+                        onChange={(e) => setBotInput(e.target.value)}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModifyWhitelist("add", "bot", botInput)}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      {botWhitelist.length === 0 ? (
+                        <p className="text-[10px] text-zinc-600 italic py-2">No bots whitelisted.</p>
+                      ) : (
+                        botWhitelist.map((user) => (
+                          <div key={user.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img src={user.avatar} alt="Avatar" className="h-6 w-6 rounded-full border border-white/10 shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{user.username}</p>
+                                <p className="text-[8px] text-zinc-500 font-mono truncate">{user.id}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleModifyWhitelist("delete", "bot", user.id)}
                               className="text-zinc-500 hover:text-red-400 p-1 transition-all shrink-0"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

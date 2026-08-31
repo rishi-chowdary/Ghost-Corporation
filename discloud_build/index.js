@@ -147375,6 +147375,7 @@ const GuildSchema = new mongoose_1.Schema({
         enabled: { type: Boolean, default: false },
         channelId: { type: String, default: "" },
         roleId: { type: String, default: "" },
+        unverifiedRoleId: { type: String, default: "" },
         title: { type: String, default: "Server Verification Required" },
         description: { type: String, default: "Click the button below to verify your account and gain access to the server." },
         buttonLabel: { type: String, default: "Verify" },
@@ -148962,6 +148963,16 @@ async function handleGuildMemberAdd(member) {
     catch (err) {
         console.error("Failed to track invite for member join:", err);
     }
+    // Assign Unverified Role if Verification Gate is enabled
+    try {
+        const dbGuild = await database_1.Guild.findOne({ guildId: member.guild.id });
+        if (dbGuild && dbGuild.verificationConfig && dbGuild.verificationConfig.enabled && dbGuild.verificationConfig.unverifiedRoleId) {
+            await member.roles.add(dbGuild.verificationConfig.unverifiedRoleId).catch(() => { });
+        }
+    }
+    catch (err) {
+        console.error("Failed to assign unverified role:", err);
+    }
     // Fetch guild config for welcome message
     try {
         const dbGuild = await database_1.Guild.findOne({ guildId: member.guild.id });
@@ -149139,8 +149150,12 @@ async function handleVerificationButton(interaction) {
             await interaction.editReply("ℹ️ **You are already verified!**");
             return;
         }
-        // Attempt to add the role
+        // Attempt to add the verified role
         await member.roles.add(config.roleId);
+        // If an unverified role is configured, remove it
+        if (config.unverifiedRoleId && member.roles.cache.has(config.unverifiedRoleId)) {
+            await member.roles.remove(config.unverifiedRoleId).catch(() => { });
+        }
         await interaction.editReply(`✅ **Verification Successful!**\n` +
             `You have been granted access to the server.`);
     }

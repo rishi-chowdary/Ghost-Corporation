@@ -7,7 +7,8 @@ const localSpamCache = new Map<string, number[]>();
 
 export async function handleAntiSpam(message: Message): Promise<boolean> {
   const { guild, author, content } = message;
-  if (!guild || author.bot) return false;
+  // Ignore our own bot, but DO NOT ignore other bots or webhooks which could be malicious
+  if (!guild || author.id === message.client.user?.id) return false;
 
   const guildId = guild.id;
   const userId = author.id;
@@ -19,7 +20,7 @@ export async function handleAntiSpam(message: Message): Promise<boolean> {
   const { shieldConfig } = dbGuild;
 
   const isOwner = guild.ownerId === author.id;
-  const isWhitelisted = dbGuild.whitelistedUsers?.includes(userId) || false;
+  const isWhitelisted = dbGuild.whitelistedUsers?.includes(userId) || dbGuild.whitelistedBots?.includes(userId) || false;
   const isAdmin = memberHasPermission(message.member, PermissionFlagsBits.Administrator);
 
   const isLinkWhitelisted = isOwner || dbGuild.whitelistedLinkUsers?.includes(userId) || false;
@@ -186,22 +187,43 @@ export async function handleAntiSpam(message: Message): Promise<boolean> {
         // Delete offending message
         await message.delete().catch(() => {});
 
-        // Apply automatic 10 minutes timeout
-        const member = await guild.members.fetch(userId);
-        if (member.moderatable) {
-          await member.timeout(10 * 60 * 1000, "Ghost Shield: Automated Anti-Spam Trigger");
+        // If it's a webhook spamming, destroy the webhook entirely
+        if (message.webhookId) {
+          const webhook = await message.fetchWebhook().catch(() => null);
+          if (webhook) await webhook.delete("Ghost Shield: Webhook Spam Detected").catch(() => {});
+        }
 
-          const alertEmbed = new EmbedBuilder()
-            .setTitle("🛡️ Ghost Shield Isolation")
-            .setDescription(`Automatically isolated ${author} for spamming.`)
-            .addFields(
-              { name: "Reason", value: "Message rate exceeded 5 posts / 3s" },
-              { name: "Penalty Applied", value: "10 Minute Timeout" }
-            )
-            .setColor(0xef4444)
-            .setTimestamp();
+        // Apply automatic 10 minutes timeout (only applies to actual members, not webhooks)
+        const member = await guild.members.fetch(userId).catch(() => null);
+        if (member && member.moderatable) {
+          if (member.user.bot) {
+            await member.ban({ reason: "Ghost Shield: Automated Anti-Spam Trigger (Rogue Bot)" });
+            
+            const alertEmbed = new EmbedBuilder()
+              .setTitle("🛡️ Ghost Shield Isolation")
+              .setDescription(`Automatically banned ${author} for spamming (Bots cannot be timed out).`)
+              .addFields(
+                { name: "Reason", value: "Message rate exceeded 5 posts / 3s" },
+                { name: "Penalty Applied", value: "Server Ban" }
+              )
+              .setColor(0xef4444)
+              .setTimestamp();
+            await (message.channel as any).send({ embeds: [alertEmbed] });
+          } else {
+            await member.timeout(10 * 60 * 1000, "Ghost Shield: Automated Anti-Spam Trigger");
 
-          await (message.channel as any).send({ embeds: [alertEmbed] });
+            const alertEmbed = new EmbedBuilder()
+              .setTitle("🛡️ Ghost Shield Isolation")
+              .setDescription(`Automatically isolated ${author} for spamming.`)
+              .addFields(
+                { name: "Reason", value: "Message rate exceeded 5 posts / 3s" },
+                { name: "Penalty Applied", value: "10 Minute Timeout" }
+              )
+              .setColor(0xef4444)
+              .setTimestamp();
+
+            await (message.channel as any).send({ embeds: [alertEmbed] });
+          }
 
           // Log security event
           await logSecurityEvent(guildId, userId, "Automated Timeout: Anti-Spam Trigger", {

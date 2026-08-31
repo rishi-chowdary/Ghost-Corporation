@@ -7,6 +7,19 @@ import { inviteCache } from "../utils/inviteTracker";
 
 export async function handleGuildMemberAdd(member: GuildMember) {
   if (member.user.bot) {
+    try {
+      const dbGuild = await GuildModel.findOne({ guildId: member.guild.id });
+      if (dbGuild && dbGuild.shieldConfig && dbGuild.shieldConfig.antiBot) {
+        const isWhitelisted = dbGuild.whitelistedBots?.includes(member.id);
+        if (!isWhitelisted) {
+          await member.ban({ reason: "Ghost Shield: Strict Anti-Bot Enabled (Unauthorized Bot Join Attempt)" }).catch(() => {});
+          // Terminate hook early to prevent further processing
+          return;
+        }
+      }
+    } catch (err) {
+      console.error("Failed strict anti-bot check:", err);
+    }
     await handleAntiNuke(member.guild, "BOT_ADD", member.id).catch(() => {});
     // If the bot gets kicked by Anti-Nuke, it's handled there.
   }

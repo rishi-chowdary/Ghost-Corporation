@@ -70,16 +70,18 @@ export async function GET(req: NextRequest) {
     const linkList = dbGuild.whitelistedLinkUsers || [];
     const exeList = dbGuild.whitelistedExeUsers || [];
     const commandList = (dbGuild as any).commandWhitelistedUsers || [];
+    const botList = (dbGuild as any).whitelistedBots || [];
 
     // Resolve user IDs to friendly Discord profiles
     const resolveList = (list: string[]) =>
       Promise.all(list.map((id) => fetchDiscordUser(id, token)));
 
-    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand] = await Promise.all([
+    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand, resolvedBot] = await Promise.all([
       resolveList(generalList),
       resolveList(linkList),
       resolveList(exeList),
       resolveList(commandList),
+      resolveList(botList),
     ]);
 
     return NextResponse.json({
@@ -87,6 +89,7 @@ export async function GET(req: NextRequest) {
       link: resolvedLink,
       exe: resolvedExe,
       command: resolvedCommand,
+      bot: resolvedBot,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
@@ -126,6 +129,7 @@ export async function POST(req: NextRequest) {
     if (listType === "link") field = "whitelistedLinkUsers";
     if (listType === "exe") field = "whitelistedExeUsers";
     if (listType === "command") field = "commandWhitelistedUsers";
+    if (listType === "bot") field = "whitelistedBots";
 
     let currentList = (dbGuild as any)[field] || [];
 
@@ -146,15 +150,17 @@ export async function POST(req: NextRequest) {
     const linkList = dbGuild.whitelistedLinkUsers || [];
     const exeList = dbGuild.whitelistedExeUsers || [];
     const commandList = (dbGuild as any).commandWhitelistedUsers || [];
+    const botList = (dbGuild as any).whitelistedBots || [];
 
     const resolveList = (list: string[]) =>
       Promise.all(list.map((id) => fetchDiscordUser(id, token)));
 
-    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand] = await Promise.all([
+    const [resolvedGeneral, resolvedLink, resolvedExe, resolvedCommand, resolvedBot] = await Promise.all([
       resolveList(generalList),
       resolveList(linkList),
       resolveList(exeList),
       resolveList(commandList),
+      resolveList(botList),
     ]);
 
     return NextResponse.json({
@@ -162,6 +168,7 @@ export async function POST(req: NextRequest) {
       link: resolvedLink,
       exe: resolvedExe,
       command: resolvedCommand,
+      bot: resolvedBot,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });

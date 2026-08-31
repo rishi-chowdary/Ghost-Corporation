@@ -49,7 +49,7 @@ export async function handleAntiNuke(
     return;
   }
 
-  const isWhitelisted = dbGuild.whitelistedUsers.includes(executor.id);
+  const isWhitelisted = dbGuild.whitelistedUsers.includes(executor.id) || (dbGuild.whitelistedBots && dbGuild.whitelistedBots.includes(executor.id));
 
   let limitThreshold = 1; // Default low threshold if mapping fails
   const limits = dbGuild.antiNukeLimits;
