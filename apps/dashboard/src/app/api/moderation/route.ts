@@ -57,8 +57,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { guildId, spamFilterConfig } = body;
 
-    if (!guildId || !spamFilterConfig) {
-      return NextResponse.json({ error: "Missing parameters" }, { status: 400 });
+    if (!guildId) {
+      return NextResponse.json({ error: "Missing guildId parameter" }, { status: 400 });
+    }
+    if (!spamFilterConfig) {
+      return NextResponse.json({ error: "Missing spamFilterConfig parameter" }, { status: 400 });
     }
 
     const guild = await Guild.findOneAndUpdate(

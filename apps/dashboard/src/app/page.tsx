@@ -429,6 +429,10 @@ export default function Home() {
 
   const handleSaveSpamFilter = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!selectedGuildId) {
+      setSpamFilterError("Please select a server from the sidebar first.");
+      return;
+    }
     setSpamFilterError("");
     setSpamFilterSuccess("");
     setIsSpamFilterSubmit(true);
