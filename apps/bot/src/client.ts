@@ -14,6 +14,7 @@ import { handleRoleUpdate } from "./events/roleUpdate";
 import { handleGuildUpdate } from "./events/guildUpdate";
 import { handleInviteCreate } from "./events/inviteCreate";
 import { handleInviteDelete } from "./events/inviteDelete";
+import { handleMessageUpdate } from "./events/messageUpdate";
 
 // Commands
 import { pingCommand } from "./commands/ping";
@@ -68,6 +69,12 @@ export class GhostClient extends Client {
     this.on("messageCreate", (message) => {
       handleMessageCreate(message).catch((err) => {
         logger.error({ err }, "Unhandled error during messageCreate hook");
+      });
+    });
+
+    this.on("messageUpdate", (oldMessage, newMessage) => {
+      handleMessageUpdate(oldMessage, newMessage).catch((err) => {
+        logger.error({ err }, "Unhandled error during messageUpdate hook");
       });
     });
 

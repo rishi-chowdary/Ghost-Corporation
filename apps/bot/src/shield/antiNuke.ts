@@ -37,8 +37,15 @@ export async function handleAntiNuke(
   };
 
   const auditType = auditTypeMap[eventType];
-  const auditLogs = await guild.fetchAuditLogs({ type: auditType, limit: 1 }).catch(() => null);
-  const entry = auditLogs?.entries.first();
+  const auditLogs = await guild.fetchAuditLogs({ type: auditType, limit: 5 }).catch(() => null);
+  if (!auditLogs) return;
+
+  const entry = auditLogs.entries.find(e => {
+    const isTargetMatch = e.targetId === targetId || (e.target as any)?.id === targetId;
+    const isRecent = Date.now() - e.createdTimestamp < 30000;
+    return isTargetMatch && isRecent;
+  });
+
   if (!entry) return;
 
   const executor = entry.executor;

@@ -23,6 +23,7 @@ import {
   Plus,
   Volume2,
   Music,
+  X,
 } from "lucide-react";
 
 
@@ -128,7 +129,14 @@ export default function Home() {
   const [goodbyeSuccess, setGoodbyeSuccess] = useState("");
   const [isGoodbyeSubmit, setIsGoodbyeSubmit] = useState(false);
 
-
+  // Moderation / Spam Filter States
+  const [spamFilterEnabled, setSpamFilterEnabled] = useState(false);
+  const [spamKeywords, setSpamKeywords] = useState<string[]>([]);
+  const [spamMaxLimit, setSpamMaxLimit] = useState(3);
+  const [spamPunishment, setSpamPunishment] = useState<"WARN" | "MUTE" | "KICK" | "BAN">("WARN");
+  const [spamFilterError, setSpamFilterError] = useState("");
+  const [spamFilterSuccess, setSpamFilterSuccess] = useState("");
+  const [isSpamFilterSubmit, setIsSpamFilterSubmit] = useState(false);
 
   // Whitelists Tab States
   const [generalWhitelist, setGeneralWhitelist] = useState<{ id: string; username: string; avatar: string }[]>([]);
@@ -178,6 +186,7 @@ export default function Home() {
 
   useEffect(() => {
     checkAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkAuth = async () => {
@@ -240,7 +249,9 @@ export default function Home() {
       fetchWhitelists();
       fetchShield();
       fetchAgeGate();
+      fetchModeration();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, selectedGuildId]);
 
   const checkAdminExists = async () => {
@@ -322,6 +333,7 @@ export default function Home() {
           fetchWhitelists();
           fetchShield();
           fetchAgeGate();
+          fetchModeration();
         }, 1000);
       } else {
         setAuthError(data.error || "Failed to create administrator account.");
@@ -395,6 +407,56 @@ export default function Home() {
       setAgeGateError("Network error occurred.");
     } finally {
       setIsAgeGateSubmit(false);
+    }
+  };
+
+  const fetchModeration = async () => {
+    try {
+      const res = await fetch(`/api/moderation?guildId=${selectedGuildId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.spamFilterConfig) {
+          setSpamFilterEnabled(data.spamFilterConfig.enabled ?? false);
+          setSpamKeywords(data.spamFilterConfig.keywords ?? []);
+          setSpamMaxLimit(data.spamFilterConfig.maxLimit ?? 3);
+          setSpamPunishment(data.spamFilterConfig.punishment ?? "WARN");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch moderation config:", err);
+    }
+  };
+
+  const handleSaveSpamFilter = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSpamFilterError("");
+    setSpamFilterSuccess("");
+    setIsSpamFilterSubmit(true);
+    try {
+      const res = await fetch("/api/moderation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guildId: selectedGuildId,
+          spamFilterConfig: {
+            enabled: spamFilterEnabled,
+            keywords: spamKeywords,
+            maxLimit: spamMaxLimit,
+            punishment: spamPunishment,
+          }
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSpamFilterSuccess("Spam Filter settings saved!");
+        setTimeout(() => setSpamFilterSuccess(""), 3000);
+      } else {
+        setSpamFilterError(data.error || "Failed to save Spam Filter settings.");
+      }
+    } catch (err) {
+      setSpamFilterError("Failed to deploy Spam Filter settings. Please try again.");
+    } finally {
+      setIsSpamFilterSubmit(false);
     }
   };
 
@@ -1376,12 +1438,135 @@ export default function Home() {
 
             {/* TAB CONTENT: MODERATION */}
             {activeTab === "mod" && (
-              <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-3">
-                <h3 className="font-bold text-white">Auto-Moderation Regex Rules</h3>
-                <p className="text-xs text-zinc-400">Define toxic triggers to instantly ban or mute users.</p>
-                <div className="font-mono text-xs text-zinc-400 space-y-2 mt-4 bg-black/40 p-4 rounded-lg">
-                  <div className="flex justify-between"><span>/discord\.gg\/[a-zA-Z0-9]+/i</span><span className="text-red-400">DELETE & WARN</span></div>
-                  <div className="flex justify-between"><span>/free nitro/i</span><span className="text-red-400">BAN SENDER</span></div>
+              <div className="space-y-6">
+                {spamFilterError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {spamFilterError}
+                  </div>
+                )}
+                {spamFilterSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {spamFilterSuccess}
+                  </div>
+                )}
+
+                <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-bold text-white flex items-center gap-2">
+                        <Hammer className="h-4 w-4 text-amber-500" />
+                        <span>Keyword Spam Filter</span>
+                      </h3>
+                      <p className="text-xs text-zinc-400 mt-1">Delete messages containing bad words and punish repeat offenders.</p>
+                    </div>
+                    <button
+                      onClick={() => setSpamFilterEnabled(!spamFilterEnabled)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        spamFilterEnabled
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                          : "bg-zinc-800 text-zinc-400 border border-zinc-700"
+                      }`}
+                    >
+                      {spamFilterEnabled ? "ENABLED" : "DISABLED"}
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Restricted Keywords</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        id="new-keyword-input"
+                        placeholder="Add a word (e.g. badword)"
+                        className="flex-1 bg-black/50 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50"
+                        disabled={!spamFilterEnabled}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const val = e.currentTarget.value.trim().toLowerCase();
+                            if (val && !spamKeywords.includes(val)) {
+                              setSpamKeywords([...spamKeywords, val]);
+                            }
+                            e.currentTarget.value = "";
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const input = document.getElementById("new-keyword-input") as HTMLInputElement;
+                          const val = input.value.trim().toLowerCase();
+                          if (val && !spamKeywords.includes(val)) {
+                            setSpamKeywords([...spamKeywords, val]);
+                          }
+                          input.value = "";
+                        }}
+                        disabled={!spamFilterEnabled}
+                        className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {spamKeywords.map(kw => (
+                        <div key={kw} className="flex items-center gap-1.5 bg-black/40 border border-white/10 px-3 py-1.5 rounded-lg text-sm text-zinc-300">
+                          <span>{kw}</span>
+                          <button
+                            type="button"
+                            onClick={() => setSpamKeywords(spamKeywords.filter(k => k !== kw))}
+                            className="text-zinc-500 hover:text-red-400 transition-colors"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      {spamKeywords.length === 0 && (
+                        <span className="text-xs text-zinc-500 italic">No keywords added yet.</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-6 pt-4 border-t border-white/5">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Max Offenses</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="50"
+                        value={spamMaxLimit}
+                        onChange={(e) => setSpamMaxLimit(parseInt(e.target.value) || 1)}
+                        disabled={!spamFilterEnabled}
+                        className="w-full bg-black/50 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
+                      />
+                      <p className="text-[10px] text-zinc-500">Number of deleted messages before punishment.</p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Punishment Action</label>
+                      <select
+                        value={spamPunishment}
+                        onChange={(e) => setSpamPunishment(e.target.value as any)}
+                        disabled={!spamFilterEnabled}
+                        className="w-full bg-black/50 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
+                      >
+                        <option value="WARN">Warn Only</option>
+                        <option value="MUTE">Timeout (1 Hour)</option>
+                        <option value="KICK">Kick</option>
+                        <option value="BAN">Ban</option>
+                      </select>
+                      <p className="text-[10px] text-zinc-500">Action taken when max offenses is reached.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    onClick={handleSaveSpamFilter}
+                    disabled={isSpamFilterSubmit}
+                    className="px-6 py-2.5 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {isSpamFilterSubmit ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    Save Moderation Profile
+                  </button>
                 </div>
               </div>
             )}

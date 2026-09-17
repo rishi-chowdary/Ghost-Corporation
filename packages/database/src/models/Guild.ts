@@ -150,6 +150,12 @@ export interface IGuild extends Document {
     enabled: boolean;
     minAgeDays: number;
   };
+  spamFilterConfig?: {
+    enabled: boolean;
+    keywords: string[];
+    maxLimit: number;
+    punishment: "WARN" | "MUTE" | "KICK" | "BAN";
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -313,6 +319,12 @@ const GuildSchema = new Schema<IGuild>(
 
       enabled: { type: Boolean, default: false },
       minAgeDays: { type: Number, default: 2 },
+    },
+    spamFilterConfig: {
+      enabled: { type: Boolean, default: false },
+      keywords: { type: [String], default: [] },
+      maxLimit: { type: Number, default: 3 },
+      punishment: { type: String, enum: ["WARN", "MUTE", "KICK", "BAN"], default: "WARN" },
     },
   },
   { timestamps: true }
