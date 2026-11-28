@@ -97,7 +97,7 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
   if (listMatch && !ytdl.validateURL(trimmed)) {
     const playlist = await ytSearch({ listId: listMatch[1] });
     if (playlist && playlist.videos && playlist.videos.length > 0) {
-      return playlist.videos.slice(0, 50).map((v) => ({
+      return playlist.videos.slice(0, 50).map((v: any) => ({
         title: v.title,
         url: `https://www.youtube.com/watch?v=${v.videoId}`,
         duration: v.duration?.timestamp || "Live",
@@ -369,3 +369,4 @@ export function getQueueSnapshot(guildId: string): {
     voiceChannelId: state.voiceChannelId,
   };
 }
+
