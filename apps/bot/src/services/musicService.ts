@@ -548,14 +548,29 @@ export async function enqueueTracks(
       selfDeaf: true,
     });
 
+    connection.on("stateChange", (oldState, newState) => {
+      logger.info(
+        { guildId: guild.id, from: oldState.status, to: newState.status },
+        "VoiceConnection state transition"
+      );
+    });
+
     connection.on("error", (err) => {
       logger.error({ err, guildId: guild.id }, "VoiceConnection error");
     });
 
     await entersState(connection, VoiceConnectionStatus.Ready, 20_000).catch((err) => {
-      logger.error({ err, guildId: guild.id, status: connection.state.status }, "VoiceConnection failed to reach Ready");
+      const stuckStatus = connection.state.status;
+      logger.error({ err, guildId: guild.id, status: stuckStatus }, "VoiceConnection failed to reach Ready");
       connection.destroy();
-      throw new Error("Could not connect to the voice channel in time. Please check bot Connect/Speak permissions and try again.");
+      if (stuckStatus === VoiceConnectionStatus.Connecting) {
+        throw new Error(
+          `Voice connection stuck in '${stuckStatus}' (UDP voice traffic appears blocked by the hosting provider).`
+        );
+      }
+      throw new Error(
+        `Could not connect to the voice channel in time (stuck in '${stuckStatus}').`
+      );
     });
 
     const player = createAudioPlayer({
