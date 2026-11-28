@@ -97,6 +97,8 @@ export default function Home() {
   const [ticketColor, setTicketColor] = useState("#10b981");
   const [ticketImageUrl, setTicketImageUrl] = useState("");
   const [ticketThumbnailUrl, setTicketThumbnailUrl] = useState("");
+  const [ticketImageError, setTicketImageError] = useState(false);
+  const [ticketThumbError, setTicketThumbError] = useState(false);
   const [ticketFooterText, setTicketFooterText] = useState("");
   const [ticketFooterIconUrl, setTicketFooterIconUrl] = useState("");
   const [ticketAuthorName, setTicketAuthorName] = useState("");
@@ -695,6 +697,28 @@ export default function Home() {
     } catch (err) {
       setWhitelistError("Network error occurred.");
     }
+  };
+
+  const handleTicketImageUpload = (e: React.ChangeEvent<HTMLInputElement>, target: "image" | "thumbnail") => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setTicketError("Image file must be under 4 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (target === "image") {
+        setTicketImageError(false);
+        setTicketImageUrl(result);
+      } else {
+        setTicketThumbError(false);
+        setTicketThumbnailUrl(result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   const handleSaveTicket = async (e: React.FormEvent) => {
@@ -2179,26 +2203,61 @@ export default function Home() {
                             </div>
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-zinc-300">Thumbnail URL</label>
-                            <input 
-                              type="text" 
-                              placeholder="https://..."
-                              value={ticketThumbnailUrl}
-                              onChange={(e) => setTicketThumbnailUrl(e.target.value)}
-                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                            />
+                            <label className="text-xs font-semibold text-zinc-300">Thumbnail URL or Upload</label>
+                            <div className="flex gap-2">
+                              <input 
+                                type="text" 
+                                placeholder="https://... (direct image link)"
+                                value={ticketThumbnailUrl.startsWith("data:image/") ? "Uploaded image attached" : ticketThumbnailUrl}
+                                onChange={(e) => {
+                                  setTicketThumbError(false);
+                                  setTicketThumbnailUrl(e.target.value);
+                                }}
+                                className="flex-1 min-w-0 bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                              />
+                              <label className="shrink-0 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-semibold text-zinc-200 cursor-pointer flex items-center">
+                                Upload
+                                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => handleTicketImageUpload(e, "thumbnail")} />
+                              </label>
+                            </div>
                           </div>
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Large Image URL</label>
-                          <input 
-                            type="text" 
-                            placeholder="https://..."
-                            value={ticketImageUrl}
-                            onChange={(e) => setTicketImageUrl(e.target.value)}
-                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                          />
+                          <label className="text-xs font-semibold text-zinc-300">Large Image URL or Upload</label>
+                          <div className="flex gap-2">
+                            <input 
+                              type="text" 
+                              placeholder="https://... (direct .png/.jpg/.gif/.webp link)"
+                              value={ticketImageUrl.startsWith("data:image/") ? "Uploaded image attached" : ticketImageUrl}
+                              onChange={(e) => {
+                                setTicketImageError(false);
+                                setTicketImageUrl(e.target.value);
+                              }}
+                              className="flex-1 min-w-0 bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                            />
+                            <label className="shrink-0 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-semibold text-zinc-200 cursor-pointer flex items-center">
+                              Upload
+                              <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => handleTicketImageUpload(e, "image")} />
+                            </label>
+                            {ticketImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTicketImageUrl("");
+                                  setTicketImageError(false);
+                                }}
+                                className="shrink-0 px-2.5 py-2.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg text-xs text-red-400"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                          {ticketImageError && (
+                            <p className="text-[11px] text-amber-400">
+                              ⚠️ That URL could not load as an image. Paste a direct image link (ending in .png, .jpg, .gif, .webp) or click <strong>Upload</strong> to attach an image file directly.
+                            </p>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -2336,9 +2395,14 @@ export default function Home() {
                           </div>
                           
                           {/* Thumbnail */}
-                          {ticketThumbnailUrl && (
+                          {ticketThumbnailUrl && !ticketThumbError && (
                             <div className="shrink-0">
-                              <img src={ticketThumbnailUrl} alt="Thumbnail" className="w-20 h-20 rounded-lg object-cover" />
+                              <img
+                                src={ticketThumbnailUrl}
+                                alt="Thumbnail"
+                                onError={() => setTicketThumbError(true)}
+                                className="w-20 h-20 rounded-lg object-cover"
+                              />
                             </div>
                           )}
                         </div>
@@ -2346,7 +2410,18 @@ export default function Home() {
                         {/* Large Image */}
                         {ticketImageUrl && (
                           <div className="mt-2 rounded-lg overflow-hidden border border-[#1e1f22]">
-                            <img src={ticketImageUrl} alt="Embed Image" className="w-full max-h-64 object-cover" />
+                            {ticketImageError ? (
+                              <div className="p-3 bg-amber-500/10 text-amber-300 text-xs">
+                                ⚠️ Invalid or non-direct image URL — use a direct image link or click Upload.
+                              </div>
+                            ) : (
+                              <img
+                                src={ticketImageUrl}
+                                alt="Embed Image"
+                                onError={() => setTicketImageError(true)}
+                                className="w-full max-h-64 object-cover"
+                              />
+                            )}
                           </div>
                         )}
 

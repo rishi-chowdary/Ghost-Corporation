@@ -178,18 +178,67 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const normalizeImageUrl = (val?: string) => {
+      if (!val) return "";
+      const trimmed = val.trim();
+      // Convert imgur page links (https://imgur.com/abc123) to direct image links
+      const imgurMatch = trimmed.match(/^https?:\/\/(?:www\.)?imgur\.com\/([a-zA-Z0-9]+)\/?$/i);
+      if (imgurMatch) {
+        return `https://i.imgur.com/${imgurMatch[1]}.png`;
+      }
+      return trimmed;
+    };
+
     const isValidHttpUrl = (val?: string) => !!val && /^https?:\/\/.+/i.test(val.trim());
+    const isDataImageUrl = (val?: string) => !!val && /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(val.trim());
+
+    const resolvedImageUrl = normalizeImageUrl(imageUrl);
+    const resolvedThumbnailUrl = normalizeImageUrl(thumbnailUrl);
     const parsedColor = color ? parseInt(String(color).replace(/^#/, ""), 16) : NaN;
 
+    const attachmentsToUpload: { fieldName: string; fileName: string; mime: string; buffer: Buffer }[] = [];
+    let embedImageField: { url: string } | undefined;
+    let embedThumbField: { url: string } | undefined;
+
+    if (isDataImageUrl(resolvedImageUrl)) {
+      const m = resolvedImageUrl.match(/^data:(image\/(png|jpe?g|gif|webp));base64,(.+)$/i)!;
+      const ext = m[2].toLowerCase() === "jpeg" ? "jpg" : m[2].toLowerCase();
+      const fileName = `panel-image.${ext}`;
+      attachmentsToUpload.push({
+        fieldName: `files[${attachmentsToUpload.length}]`,
+        fileName,
+        mime: m[1],
+        buffer: Buffer.from(m[3], "base64"),
+      });
+      embedImageField = { url: `attachment://${fileName}` };
+    } else if (isValidHttpUrl(resolvedImageUrl)) {
+      embedImageField = { url: resolvedImageUrl };
+    }
+
+    if (isDataImageUrl(resolvedThumbnailUrl)) {
+      const m = resolvedThumbnailUrl.match(/^data:(image\/(png|jpe?g|gif|webp));base64,(.+)$/i)!;
+      const ext = m[2].toLowerCase() === "jpeg" ? "jpg" : m[2].toLowerCase();
+      const fileName = `panel-thumb.${ext}`;
+      attachmentsToUpload.push({
+        fieldName: `files[${attachmentsToUpload.length}]`,
+        fileName,
+        mime: m[1],
+        buffer: Buffer.from(m[3], "base64"),
+      });
+      embedThumbField = { url: `attachment://${fileName}` };
+    } else if (isValidHttpUrl(resolvedThumbnailUrl)) {
+      embedThumbField = { url: resolvedThumbnailUrl };
+    }
+
     // Construct primary payload for Discord
-    const embedPayload = {
+    const embedPayload: any = {
       embeds: [
         {
           title: (title || "Support Tickets").slice(0, 256),
           description: (description || "Select a product or category below to open a private support ticket.").slice(0, 4096),
           color: Number.isFinite(parsedColor) ? parsedColor : 0x10b981,
-          ...(isValidHttpUrl(imageUrl) ? { image: { url: imageUrl.trim() } } : {}),
-          ...(isValidHttpUrl(thumbnailUrl) ? { thumbnail: { url: thumbnailUrl.trim() } } : {}),
+          ...(embedImageField ? { image: embedImageField } : {}),
+          ...(embedThumbField ? { thumbnail: embedThumbField } : {}),
           ...(footerText ? { footer: { text: String(footerText).slice(0, 2048), ...(isValidHttpUrl(footerIconUrl) ? { icon_url: footerIconUrl.trim() } : {}) } } : {}),
           ...(authorName ? { author: { name: String(authorName).slice(0, 256), ...(isValidHttpUrl(authorIconUrl) ? { icon_url: authorIconUrl.trim() } : {}) } } : {}),
         }
@@ -197,17 +246,36 @@ export async function POST(req: NextRequest) {
       components: primaryComponents,
     };
 
+    const buildDiscordFetchInit = (method: "POST" | "PATCH"): RequestInit => {
+      if (attachmentsToUpload.length === 0) {
+        return {
+          method,
+          headers: {
+            "Authorization": `Bot ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(embedPayload),
+        };
+      }
+      const form = new FormData();
+      const payloadForForm = method === "PATCH" ? { ...embedPayload, attachments: [] } : embedPayload;
+      form.append("payload_json", JSON.stringify(payloadForForm));
+      for (const att of attachmentsToUpload) {
+        form.append(att.fieldName, new Blob([new Uint8Array(att.buffer)], { type: att.mime }), att.fileName);
+      }
+      return {
+        method,
+        headers: {
+          "Authorization": `Bot ${token}`,
+        },
+        body: form,
+      };
+    };
+
     if (action === "create") {
       if (!panelChannelId) return NextResponse.json({ error: "Missing panelChannelId" }, { status: 400 });
       
-      const discordRes = await fetch(`https://discord.com/api/v10/channels/${panelChannelId}/messages`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bot ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(embedPayload)
-      });
+      const discordRes = await fetch(`https://discord.com/api/v10/channels/${panelChannelId}/messages`, buildDiscordFetchInit("POST"));
 
       if (!discordRes.ok) {
         const errBody = await discordRes.json().catch(() => ({}));
@@ -270,14 +338,10 @@ export async function POST(req: NextRequest) {
       discordMessageId = existingPanel.messageId || "";
 
       if (discordMessageId && existingPanel.panelChannelId) {
-        const discordRes = await fetch(`https://discord.com/api/v10/channels/${existingPanel.panelChannelId}/messages/${discordMessageId}`, {
-          method: "PATCH",
-          headers: {
-            "Authorization": `Bot ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(embedPayload)
-        });
+        const discordRes = await fetch(
+          `https://discord.com/api/v10/channels/${existingPanel.panelChannelId}/messages/${discordMessageId}`,
+          buildDiscordFetchInit("PATCH")
+        );
         if (!discordRes.ok) {
           console.warn("Failed to update Discord message, it might have been deleted.");
         }
