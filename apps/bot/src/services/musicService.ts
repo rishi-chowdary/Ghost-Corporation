@@ -483,14 +483,25 @@ function waitForFfmpegResource(proc: ReturnType<typeof spawn>, label: string): P
 }
 
 async function spawnFfmpegRawFromUrl(url: string, label = "url") {
-  const res = await fetch(url, {
-    headers: { "User-Agent": BROWSER_UA },
-    signal: AbortSignal.timeout(10000),
-  });
+  const controller = new AbortController();
+  const connectTimer = setTimeout(() => controller.abort(), 10000);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { "User-Agent": BROWSER_UA },
+      signal: controller.signal,
+    });
+  } finally {
+    // Only time out the initial connection; never abort the active audio stream mid-song
+    clearTimeout(connectTimer);
+  }
   if (!res.ok || !res.body) {
     throw new Error(`${label}: HTTP ${res.status}`);
   }
   const nodeStream = Readable.fromWeb(res.body as any);
+  nodeStream.on("error", (err) => {
+    logger.warn({ err, label }, "Audio fetch stream error");
+  });
   return spawnFfmpegRawFromStream(nodeStream, label);
 }
 
