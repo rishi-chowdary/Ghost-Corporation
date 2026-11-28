@@ -15,6 +15,7 @@ import { spawn } from "child_process";
 import ytdl from "@distube/ytdl-core";
 import ytSearch from "yt-search";
 import play from "play-dl";
+import CryptoJS from "crypto-js";
 import { Readable } from "stream";
 import {
   ActionRowBuilder,
@@ -130,6 +131,57 @@ export function buildMusicControlRow(isPaused = false): ActionRowBuilder<ButtonB
       .setStyle(ButtonStyle.Danger)
       .setEmoji("⏹️")
   );
+}
+
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+function decryptJioSaavnUrl(encryptedUrl: string, is320: boolean): string {
+  const keyHex = CryptoJS.enc.Utf8.parse("38346591");
+  const decrypted = CryptoJS.DES.decrypt(
+    { ciphertext: CryptoJS.enc.Base64.parse(encryptedUrl) } as any,
+    keyHex,
+    { mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.Pkcs7 }
+  );
+  const raw = decrypted.toString(CryptoJS.enc.Utf8);
+  return raw.replace("_96.mp4", is320 ? "_320.mp4" : "_160.mp4");
+}
+
+async function searchJioSaavnTrack(query: string, requestedBy: string): Promise<MusicTrack | null> {
+  try {
+    const searchRes = await fetch(
+      `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(query)}`,
+      { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) }
+    );
+    if (!searchRes.ok) return null;
+    const searchData: any = await searchRes.json();
+    const first = searchData?.results?.[0];
+    if (!first?.id) return null;
+
+    const detailRes = await fetch(
+      `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&pids=${encodeURIComponent(first.id)}`,
+      { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) }
+    );
+    if (!detailRes.ok) return null;
+    const detailData: any = await detailRes.json();
+    const song = detailData?.[first.id] || detailData?.songs?.[0];
+    if (!song?.encrypted_media_url) return null;
+
+    const streamUrl = decryptJioSaavnUrl(song.encrypted_media_url, song["320kbps"] === "true");
+    if (!streamUrl || !streamUrl.startsWith("http")) return null;
+
+    return {
+      title: String(song.song || first.song || query).replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+      url: streamUrl,
+      duration: formatDuration(Number(song.duration || 0)),
+      thumbnail: String(song.image || first.image || "").replace("150x150", "500x500"),
+      requestedBy,
+      source: "direct",
+      originalQuery: query,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function fetchJsonWithTimeout(url: string, timeoutMs = 6000): Promise<any | null> {
@@ -372,26 +424,9 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
     // ignore
   }
 
-  // JioSaavn search fallback (great for Indian & global tracks)
-  const saavnRes = await fetchJsonWithTimeout(
-    `https://saavn.dev/api/search/songs?query=${encodeURIComponent(trimmed)}&limit=1`
-  );
-  const saavnSong = saavnRes?.data?.results?.[0];
-  if (saavnSong?.downloadUrl?.length) {
-    const dl = saavnSong.downloadUrl[saavnSong.downloadUrl.length - 1]?.url;
-    if (dl) {
-      return attachQuery([
-        {
-          title: saavnSong.name || trimmed,
-          url: dl,
-          duration: formatDuration(Number(saavnSong.duration || 0)),
-          thumbnail: saavnSong.image?.[saavnSong.image.length - 1]?.url || "",
-          requestedBy,
-          source: "direct",
-        },
-      ]);
-    }
-  }
+  // JioSaavn official search fallback (320kbps full songs)
+  const saavnTrack = await searchJioSaavnTrack(trimmed, requestedBy);
+  if (saavnTrack) return [saavnTrack];
 
   return [];
 }
@@ -447,24 +482,16 @@ function waitForFfmpegResource(proc: ReturnType<typeof spawn>, label: string): P
   });
 }
 
-function spawnFfmpegRawFromUrl(url: string, label = "url") {
-  const proc = spawn(
-    ffmpegPath,
-    [
-      "-reconnect", "1",
-      "-reconnect_streamed", "1",
-      "-reconnect_delay_max", "5",
-      "-i", url,
-      "-analyzeduration", "0",
-      "-loglevel", "error",
-      "-f", "s16le",
-      "-ar", "48000",
-      "-ac", "2",
-      "pipe:1",
-    ],
-    { stdio: ["ignore", "pipe", "pipe"] }
-  );
-  return waitForFfmpegResource(proc, label);
+async function spawnFfmpegRawFromUrl(url: string, label = "url") {
+  const res = await fetch(url, {
+    headers: { "User-Agent": BROWSER_UA },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`${label}: HTTP ${res.status}`);
+  }
+  const nodeStream = Readable.fromWeb(res.body as any);
+  return spawnFfmpegRawFromStream(nodeStream, label);
 }
 
 function spawnFfmpegRawFromStream(inputStream: Readable, label = "stream") {
@@ -557,7 +584,7 @@ async function createTrackResource(track: MusicTrack) {
     errors.push(e?.message || "ytdl failed");
   }
 
-  // 4. Clean-query fallback: SoundCloud -> JioSaavn -> Audius
+  // 4. Clean-query fallback: JioSaavn (320kbps) -> SoundCloud -> Audius
   const cleanSearch =
     track.originalQuery ||
     track.title
@@ -565,6 +592,16 @@ async function createTrackResource(track: MusicTrack) {
       .replace(/\(.*?\)|\[.*?\]/g, "")
       .trim() ||
     track.title;
+
+  try {
+    const saavnTrack = await searchJioSaavnTrack(cleanSearch, track.requestedBy);
+    if (saavnTrack?.url) {
+      logger.info({ source: "jiosaavn-fallback", cleanSearch, title: saavnTrack.title }, "Streaming track via JioSaavn fallback");
+      return await spawnFfmpegRawFromUrl(saavnTrack.url, "jiosaavn-fallback");
+    }
+  } catch (e: any) {
+    errors.push(e?.message || "jiosaavn fallback failed");
+  }
 
   try {
     await ensureSoundCloudReady();
@@ -576,20 +613,6 @@ async function createTrackResource(track: MusicTrack) {
     }
   } catch (e: any) {
     errors.push(e?.message || "soundcloud fallback failed");
-  }
-
-  try {
-    const saavnRes = await fetchJsonWithTimeout(
-      `https://saavn.dev/api/search/songs?query=${encodeURIComponent(cleanSearch)}&limit=1`
-    );
-    const saavnSong = saavnRes?.data?.results?.[0];
-    const dl = saavnSong?.downloadUrl?.[saavnSong.downloadUrl.length - 1]?.url;
-    if (dl) {
-      logger.info({ source: "jiosaavn-fallback", cleanSearch }, "Streaming track via JioSaavn fallback");
-      return await spawnFfmpegRawFromUrl(dl, "jiosaavn-fallback");
-    }
-  } catch (e: any) {
-    errors.push(e?.message || "jiosaavn fallback failed");
   }
 
   try {
