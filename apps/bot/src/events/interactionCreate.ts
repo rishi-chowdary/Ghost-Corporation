@@ -14,6 +14,14 @@ import {
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
 import { GhostClient } from "../client";
+import {
+  buildMusicControlRow,
+  cleanupGuildMusic,
+  getQueueSnapshot,
+  shuffleQueue,
+  skipTrack,
+  togglePause,
+} from "../services/musicService";
 
 /**
  * Handles clicks on the rules verification gateway button.
@@ -621,6 +629,58 @@ async function handleTicketChannelSelect(interaction: any): Promise<void> {
   }
 }
 
+/**
+ * Handles clicks on the music player control buttons.
+ */
+async function handleMusicButton(interaction: any): Promise<void> {
+  const guildId = interaction.guildId;
+  if (!guildId) return;
+
+  const id = interaction.customId;
+  if (id === "music_pause") {
+    const res = togglePause(guildId);
+    if (!res) {
+      await interaction.reply({ content: "ℹ️ Nothing is currently playing.", ephemeral: true });
+      return;
+    }
+    await interaction.update({ components: [buildMusicControlRow(res.paused)] }).catch(async () => {
+      await interaction.reply({
+        content: res.paused ? "⏸️ Playback paused." : "▶️ Playback resumed.",
+        ephemeral: true,
+      });
+    });
+  } else if (id === "music_skip") {
+    const skipped = skipTrack(guildId);
+    await interaction.reply({
+      content: skipped ? `⏭️ Skipped **${skipped.title}** (by <@${interaction.user.id}>)` : "ℹ️ Nothing to skip.",
+      ephemeral: !skipped,
+    });
+  } else if (id === "music_shuffle") {
+    const count = shuffleQueue(guildId);
+    await interaction.reply({
+      content: count > 1 ? `🔀 Shuffled **${count}** upcoming tracks!` : "ℹ️ Not enough tracks in queue to shuffle.",
+      ephemeral: count <= 1,
+    });
+  } else if (id === "music_queue") {
+    const snap = getQueueSnapshot(guildId);
+    if (!snap || (!snap.current && snap.queue.length === 0)) {
+      await interaction.reply({ content: "📭 The queue is currently empty.", ephemeral: true });
+      return;
+    }
+    const lines = snap.queue
+      .slice(0, 10)
+      .map((t, i) => `**${i + 1}.** ${t.title} \`(${t.duration})\``)
+      .join("\n");
+    await interaction.reply({
+      content: `🎶 **Now:** ${snap.current?.title || "None"}\n\n${lines || "*No upcoming tracks.*"}`,
+      ephemeral: true,
+    });
+  } else if (id === "music_stop") {
+    cleanupGuildMusic(guildId);
+    await interaction.reply(`⏹️ Music stopped and disconnected by <@${interaction.user.id}>.`);
+  }
+}
+
 export async function handleInteraction(interaction: Interaction) {
   // Handle string select menu interactions
   if (interaction.isStringSelectMenu()) {
@@ -649,6 +709,10 @@ export async function handleInteraction(interaction: Interaction) {
     } else if (interaction.customId.startsWith("close_ticket")) {
       await handleCloseTicketButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling close ticket button click");
+      });
+    } else if (interaction.customId.startsWith("music_")) {
+      await handleMusicButton(interaction).catch((err) => {
+        logger.error({ err }, "Failed handling music button click");
       });
     }
     return;

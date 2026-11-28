@@ -27,6 +27,13 @@ import { youtubeCommand } from "./commands/youtube";
 import { verificationCommand } from "./commands/verification";
 import { cleanCommand } from "./commands/clean";
 import { deleteCommand } from "./commands/delete";
+import { playCommand } from "./commands/play";
+import { skipCommand } from "./commands/skip";
+import { stopCommand } from "./commands/stop";
+import { pauseCommand } from "./commands/pause";
+import { queueCommand } from "./commands/queue";
+import { nowPlayingCommand } from "./commands/nowplaying";
+import { playlistCommand } from "./commands/playlist";
 
 export interface BotCommand {
   data: {
@@ -151,6 +158,13 @@ export class GhostClient extends Client {
       verificationCommand,
       cleanCommand,
       deleteCommand,
+      playCommand,
+      skipCommand,
+      stopCommand,
+      pauseCommand,
+      queueCommand,
+      nowPlayingCommand,
+      playlistCommand,
     ];
 
 

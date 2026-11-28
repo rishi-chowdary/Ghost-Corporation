@@ -9,6 +9,13 @@ import { youtubeCommand } from "../commands/youtube";
 import { verificationCommand } from "../commands/verification";
 import { cleanCommand } from "../commands/clean";
 import { deleteCommand } from "../commands/delete";
+import { playCommand } from "../commands/play";
+import { skipCommand } from "../commands/skip";
+import { stopCommand } from "../commands/stop";
+import { pauseCommand } from "../commands/pause";
+import { queueCommand } from "../commands/queue";
+import { nowPlayingCommand } from "../commands/nowplaying";
+import { playlistCommand } from "../commands/playlist";
 import dotenv from "dotenv";
 import path from "path";
 
@@ -37,6 +44,13 @@ const commands = [
   verificationCommand.data.toJSON(),
   cleanCommand.data.toJSON(),
   deleteCommand.data.toJSON(),
+  playCommand.data.toJSON(),
+  skipCommand.data.toJSON(),
+  stopCommand.data.toJSON(),
+  pauseCommand.data.toJSON(),
+  queueCommand.data.toJSON(),
+  nowPlayingCommand.data.toJSON(),
+  playlistCommand.data.toJSON(),
 ];
 
 

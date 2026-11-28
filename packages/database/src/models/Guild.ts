@@ -147,6 +147,19 @@ export interface IGuild extends Document {
     welcomeMessage?: string;
     closeBtnLabel?: string;
   }[];
+  musicPlaylists?: {
+    name: string;
+    description?: string;
+    createdBy: string;
+    createdAt: Date;
+    tracks: {
+      title: string;
+      url: string;
+      duration?: string;
+      thumbnail?: string;
+      addedBy: string;
+    }[];
+  }[];
   globalEmbedColor?: string;
   welcomeConfig?: {
     enabled: boolean;
@@ -258,6 +271,22 @@ const TicketPanelSchema = new Schema({
   closeBtnLabel: { type: String, default: "" },
 });
 
+const MusicPlaylistTrackSchema = new Schema({
+  title: { type: String, required: true },
+  url: { type: String, required: true },
+  duration: { type: String, default: "Unknown" },
+  thumbnail: { type: String, default: "" },
+  addedBy: { type: String, required: true },
+});
+
+const MusicPlaylistSchema = new Schema({
+  name: { type: String, required: true },
+  description: { type: String, default: "" },
+  createdBy: { type: String, required: true },
+  createdAt: { type: Date, default: Date.now },
+  tracks: { type: [MusicPlaylistTrackSchema], default: [] },
+});
+
 const GuildSchema = new Schema<IGuild>(
   {
     guildId: { type: String, required: true, unique: true, index: true },
@@ -330,6 +359,7 @@ const GuildSchema = new Schema<IGuild>(
       mentions: { type: String, default: "" },
     },
     ticketPanels: { type: [TicketPanelSchema], default: [] },
+    musicPlaylists: { type: [MusicPlaylistSchema], default: [] },
     globalEmbedColor: { type: String, default: "#5865F2" },
     welcomeConfig: {
       enabled: { type: Boolean, default: false },
