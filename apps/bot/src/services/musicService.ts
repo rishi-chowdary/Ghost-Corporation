@@ -85,6 +85,7 @@ export interface MusicTrack {
   thumbnail: string;
   requestedBy: string;
   source?: "youtube" | "soundcloud" | "direct";
+  originalQuery?: string;
 }
 
 interface GuildMusicState {
@@ -322,18 +323,21 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
     }
   }
 
-  // Search by song name: Piped -> Invidious -> yt-search -> SoundCloud
+  // Search by song name: Piped -> Invidious -> yt-search -> SoundCloud -> JioSaavn
+  const attachQuery = (list: MusicTrack[]) =>
+    list.map((t) => ({ ...t, originalQuery: trimmed }));
+
   const pipedResults = await searchViaPiped(trimmed, requestedBy);
-  if (pipedResults.length > 0) return pipedResults;
+  if (pipedResults.length > 0) return attachQuery(pipedResults);
 
   const invidiousResults = await searchViaInvidious(trimmed, requestedBy);
-  if (invidiousResults.length > 0) return invidiousResults;
+  if (invidiousResults.length > 0) return attachQuery(invidiousResults);
 
   try {
     const searchRes = await ytSearch(trimmed);
     const top = searchRes?.videos?.[0];
     if (top) {
-      return [
+      return attachQuery([
         {
           title: top.title,
           url: top.url,
@@ -342,10 +346,10 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
           requestedBy,
           source: "youtube",
         },
-      ];
+      ]);
     }
   } catch {
-    // fall through to SoundCloud
+    // fall through
   }
 
   try {
@@ -353,7 +357,7 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
     const scTracks = await play.search(trimmed, { limit: 1, source: { soundcloud: "tracks" } });
     if (scTracks && scTracks.length > 0) {
       const t: any = scTracks[0];
-      return [
+      return attachQuery([
         {
           title: t.name || trimmed,
           url: t.url,
@@ -362,10 +366,31 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
           requestedBy,
           source: "soundcloud",
         },
-      ];
+      ]);
     }
   } catch {
     // ignore
+  }
+
+  // JioSaavn search fallback (great for Indian & global tracks)
+  const saavnRes = await fetchJsonWithTimeout(
+    `https://saavn.dev/api/search/songs?query=${encodeURIComponent(trimmed)}&limit=1`
+  );
+  const saavnSong = saavnRes?.data?.results?.[0];
+  if (saavnSong?.downloadUrl?.length) {
+    const dl = saavnSong.downloadUrl[saavnSong.downloadUrl.length - 1]?.url;
+    if (dl) {
+      return attachQuery([
+        {
+          title: saavnSong.name || trimmed,
+          url: dl,
+          duration: formatDuration(Number(saavnSong.duration || 0)),
+          thumbnail: saavnSong.image?.[saavnSong.image.length - 1]?.url || "",
+          requestedBy,
+          source: "direct",
+        },
+      ]);
+    }
   }
 
   return [];
@@ -532,17 +557,55 @@ async function createTrackResource(track: MusicTrack) {
     errors.push(e?.message || "ytdl failed");
   }
 
-  // 4. Final fallback: search & stream matching track on SoundCloud
+  // 4. Clean-query fallback: SoundCloud -> JioSaavn -> Audius
+  const cleanSearch =
+    track.originalQuery ||
+    track.title
+      .split("|")[0]
+      .replace(/\(.*?\)|\[.*?\]/g, "")
+      .trim() ||
+    track.title;
+
   try {
     await ensureSoundCloudReady();
-    const scTracks = await play.search(track.title, { limit: 1, source: { soundcloud: "tracks" } });
+    const scTracks = await play.search(cleanSearch, { limit: 1, source: { soundcloud: "tracks" } });
     if (scTracks && scTracks.length > 0 && scTracks[0].url) {
       const scStream = await play.stream(scTracks[0].url);
-      logger.info({ source: "soundcloud-fallback", title: track.title }, "Streaming track via SoundCloud fallback");
+      logger.info({ source: "soundcloud-fallback", cleanSearch }, "Streaming track via SoundCloud fallback");
       return await spawnFfmpegRawFromStream(scStream.stream, "soundcloud-fallback");
     }
   } catch (e: any) {
     errors.push(e?.message || "soundcloud fallback failed");
+  }
+
+  try {
+    const saavnRes = await fetchJsonWithTimeout(
+      `https://saavn.dev/api/search/songs?query=${encodeURIComponent(cleanSearch)}&limit=1`
+    );
+    const saavnSong = saavnRes?.data?.results?.[0];
+    const dl = saavnSong?.downloadUrl?.[saavnSong.downloadUrl.length - 1]?.url;
+    if (dl) {
+      logger.info({ source: "jiosaavn-fallback", cleanSearch }, "Streaming track via JioSaavn fallback");
+      return await spawnFfmpegRawFromUrl(dl, "jiosaavn-fallback");
+    }
+  } catch (e: any) {
+    errors.push(e?.message || "jiosaavn fallback failed");
+  }
+
+  try {
+    const audiusRes = await fetchJsonWithTimeout(
+      `https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(cleanSearch)}`
+    );
+    const audiusTrack = audiusRes?.data?.[0];
+    if (audiusTrack?.id) {
+      logger.info({ source: "audius-fallback", cleanSearch }, "Streaming track via Audius fallback");
+      return await spawnFfmpegRawFromUrl(
+        `https://discoveryprovider.audius.co/v1/tracks/${audiusTrack.id}/stream`,
+        "audius-fallback"
+      );
+    }
+  } catch (e: any) {
+    errors.push(e?.message || "audius fallback failed");
   }
 
   throw new Error(`All audio providers failed: ${errors.slice(-2).join(" | ")}`);
