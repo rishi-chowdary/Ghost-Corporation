@@ -100,7 +100,7 @@ async function handleVerificationButton(interaction: any): Promise<void> {
 /**
  * Handles ticket creation from either a panel button click or a product dropdown selection.
  */
-async function createTicketInteraction(interaction: any, panelId?: string, categoryId?: string): Promise<void> {
+async function createTicketInteraction(interaction: any, panelId?: string, categoryId?: string, menuId?: string): Promise<void> {
   const guildId = interaction.guildId;
   const guild = interaction.guild;
   if (!guildId || !guild) return;
@@ -144,14 +144,29 @@ async function createTicketInteraction(interaction: any, panelId?: string, categ
       return;
     }
 
-    // Extract category if available
+    // Extract category/product if available (check dropdownMenus first, then legacy categories)
     let categoryName = "Ticket";
     let embedTitle = "🎫 Support Ticket Created";
-    if (categoryId && categoryId !== "default" && config.categories && config.categories.length > 0) {
-      const cat = config.categories.find((c: any) => c.id === categoryId);
-      if (cat) {
-        categoryName = cat.name;
-        embedTitle = `🎫 ${cat.name} Ticket Created`;
+    if (categoryId && categoryId !== "default") {
+      let matched: any = undefined;
+      if (config.dropdownMenus && config.dropdownMenus.length > 0) {
+        if (menuId) {
+          const targetMenu = config.dropdownMenus.find((m: any) => m.id === menuId);
+          matched = targetMenu?.options?.find((o: any) => o.id === categoryId);
+        }
+        if (!matched) {
+          for (const m of config.dropdownMenus) {
+            matched = m.options?.find((o: any) => o.id === categoryId);
+            if (matched) break;
+          }
+        }
+      }
+      if (!matched && config.categories && config.categories.length > 0) {
+        matched = config.categories.find((c: any) => c.id === categoryId);
+      }
+      if (matched) {
+        categoryName = matched.name;
+        embedTitle = `🎫 ${matched.name} Ticket Created`;
       }
     }
 
@@ -349,9 +364,12 @@ async function handleTicketButton(interaction: any): Promise<void> {
  * Handles selection of a product/category from a ticket panel dropdown menu.
  */
 async function handleTicketProductSelect(interaction: any): Promise<void> {
-  const panelId = interaction.customId.slice("create_ticket_select_".length);
+  const rest = interaction.customId.slice("create_ticket_select_".length);
+  const underscoreIdx = rest.indexOf("_");
+  const panelId = underscoreIdx !== -1 ? rest.slice(0, underscoreIdx) : rest;
+  const menuId = underscoreIdx !== -1 ? rest.slice(underscoreIdx + 1) : undefined;
   const categoryId = interaction.values?.[0] || "default";
-  await createTicketInteraction(interaction, panelId, categoryId);
+  await createTicketInteraction(interaction, panelId, categoryId, menuId);
 }
 
 /**

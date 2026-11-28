@@ -107,6 +107,7 @@ export interface IGuild extends Document {
   ticketPanels: {
     panelId: string;
     messageId?: string;
+    extraMessageIds?: string[];
     panelChannelId: string;
     ticketTargetChannelId: string;
     managerRoleId?: string;
@@ -117,6 +118,16 @@ export interface IGuild extends Document {
       name: string;
       buttonLabel: string;
       description?: string;
+    }[];
+    dropdownMenus?: {
+      id: string;
+      placeholder: string;
+      options: {
+        id: string;
+        name: string;
+        buttonLabel: string;
+        description?: string;
+      }[];
     }[];
     panelType?: "buttons" | "dropdown";
     dropdownPlaceholder?: string;
@@ -209,15 +220,23 @@ const TicketCategorySchema = new Schema({
   description: { type: String, default: "" },
 });
 
+const TicketDropdownMenuSchema = new Schema({
+  id: { type: String, required: true },
+  placeholder: { type: String, default: "Select a product to open a ticket..." },
+  options: { type: [TicketCategorySchema], default: [] },
+});
+
 const TicketPanelSchema = new Schema({
   panelId: { type: String, required: true },
   messageId: { type: String, default: "" },
+  extraMessageIds: { type: [String], default: [] },
   panelChannelId: { type: String, default: "" },
   ticketTargetChannelId: { type: String, default: "" },
   managerRoleId: { type: String, default: "" },
   title: { type: String, default: "Support Tickets" },
   description: { type: String, default: "Click the button below to open a private support ticket." },
   categories: { type: [TicketCategorySchema], default: [] },
+  dropdownMenus: { type: [TicketDropdownMenuSchema], default: [] },
   panelType: { type: String, enum: ["buttons", "dropdown"], default: "dropdown" },
   dropdownPlaceholder: { type: String, default: "Select a product to open a ticket..." },
   buttonLabel: { type: String, default: "Create Ticket" },

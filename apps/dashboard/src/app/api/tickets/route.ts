@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const { 
       guildId, action, panelId, 
       panelChannelId, ticketTargetChannelId, 
-      title, description, buttonLabel, panelType, dropdownPlaceholder,
+      title, description, buttonLabel, panelType, dropdownPlaceholder, dropdownMenus,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
       mentions, managerRoleId, categories, welcomeMessage, closeBtnLabel
     } = body;
@@ -81,7 +81,51 @@ export async function POST(req: NextRequest) {
     
     const resolvedPanelType: "buttons" | "dropdown" = panelType === "buttons" ? "buttons" : "dropdown";
 
-    const panelComponents =
+    // Normalize up to 10 dropdown menus (falling back to categories if dropdownMenus not provided)
+    const normalizedDropdowns =
+      Array.isArray(dropdownMenus) && dropdownMenus.length > 0
+        ? dropdownMenus.slice(0, 10)
+        : [
+            {
+              id: "menu1",
+              placeholder: dropdownPlaceholder || "Select a product to open a ticket...",
+              options: categories && categories.length > 0 ? categories : [],
+            },
+          ];
+
+    const buildSelectRow = (menu: any) => ({
+      type: 1,
+      components: [
+        {
+          type: 3,
+          custom_id: `create_ticket_select_${panelId}_${menu.id}`,
+          placeholder: (menu.placeholder || "Select a product to open a ticket...").slice(0, 150),
+          min_values: 1,
+          max_values: 1,
+          options: (menu.options && menu.options.length > 0
+            ? menu.options.slice(0, 25)
+            : [
+                {
+                  id: "default",
+                  name: "Support",
+                  buttonLabel: buttonLabel || "Create Ticket",
+                  description: "Open a private support ticket",
+                },
+              ]
+          ).map((opt: any) => ({
+            label: (opt.buttonLabel || opt.name || "Create Ticket").slice(0, 100),
+            value: String(opt.id),
+            ...(opt.description ? { description: String(opt.description).slice(0, 100) } : {}),
+            emoji: { name: "🛒" },
+          })),
+        },
+      ],
+    });
+
+    const allDropdownRows =
+      resolvedPanelType === "dropdown" ? normalizedDropdowns.map(buildSelectRow) : [];
+
+    const primaryComponents =
       resolvedPanelType === "buttons"
         ? [
             {
@@ -106,38 +150,17 @@ export async function POST(req: NextRequest) {
                     ],
             },
           ]
-        : [
-            {
-              type: 1,
-              components: [
-                {
-                  type: 3,
-                  custom_id: `create_ticket_select_${panelId}`,
-                  placeholder: (dropdownPlaceholder || "Select a product to open a ticket...").slice(0, 150),
-                  min_values: 1,
-                  max_values: 1,
-                  options: (categories && categories.length > 0
-                    ? categories.slice(0, 25)
-                    : [
-                        {
-                          id: "default",
-                          name: "Support",
-                          buttonLabel: buttonLabel || "Create Ticket",
-                          description: "Open a private support ticket",
-                        },
-                      ]
-                  ).map((cat: any) => ({
-                    label: (cat.buttonLabel || cat.name || "Create Ticket").slice(0, 100),
-                    value: String(cat.id),
-                    ...(cat.description ? { description: String(cat.description).slice(0, 100) } : {}),
-                    emoji: { name: "🛒" },
-                  })),
-                },
-              ],
-            },
-          ];
+        : allDropdownRows.slice(0, 5);
 
-    // Construct payload for Discord
+    // Discord allows 5 ActionRows per message; bars 6-10 go into a continuation message
+    const extraComponentChunks: any[][] = [];
+    if (resolvedPanelType === "dropdown" && allDropdownRows.length > 5) {
+      for (let i = 5; i < allDropdownRows.length; i += 5) {
+        extraComponentChunks.push(allDropdownRows.slice(i, i + 5));
+      }
+    }
+
+    // Construct primary payload for Discord
     const embedPayload = {
       embeds: [
         {
@@ -150,7 +173,7 @@ export async function POST(req: NextRequest) {
           ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
         }
       ],
-      components: panelComponents,
+      components: primaryComponents,
     };
 
     if (action === "create") {
@@ -172,15 +195,33 @@ export async function POST(req: NextRequest) {
       const discordData = await discordRes.json();
       discordMessageId = discordData.id;
 
+      const extraMessageIds: string[] = [];
+      for (const chunk of extraComponentChunks) {
+        const extraRes = await fetch(`https://discord.com/api/v10/channels/${panelChannelId}/messages`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bot ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ components: chunk })
+        });
+        if (extraRes.ok) {
+          const extraData = await extraRes.json();
+          extraMessageIds.push(extraData.id);
+        }
+      }
+
       dbGuild.ticketPanels.push({
         panelId,
         messageId: discordMessageId,
+        extraMessageIds,
         panelChannelId,
         ticketTargetChannelId: ticketTargetChannelId || "",
         managerRoleId: managerRoleId || "",
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
         categories: categories || [],
+        dropdownMenus: normalizedDropdowns,
         panelType: resolvedPanelType,
         dropdownPlaceholder: dropdownPlaceholder || "Select a product to open a ticket...",
         buttonLabel: buttonLabel || "Create Ticket",
@@ -217,16 +258,65 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Sync extra continuation messages for dropdown bars 6-10
+      const oldExtraIds: string[] = (existingPanel as any).extraMessageIds || [];
+      const newExtraIds: string[] = [];
+      const targetChannelForExtra = existingPanel.panelChannelId || panelChannelId;
+
+      for (let i = 0; i < extraComponentChunks.length; i++) {
+        const chunk = extraComponentChunks[i];
+        if (i < oldExtraIds.length && targetChannelForExtra) {
+          const patchRes = await fetch(`https://discord.com/api/v10/channels/${targetChannelForExtra}/messages/${oldExtraIds[i]}`, {
+            method: "PATCH",
+            headers: {
+              "Authorization": `Bot ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ components: chunk })
+          });
+          if (patchRes.ok) {
+            newExtraIds.push(oldExtraIds[i]);
+            continue;
+          }
+        }
+        if (targetChannelForExtra) {
+          const postRes = await fetch(`https://discord.com/api/v10/channels/${targetChannelForExtra}/messages`, {
+            method: "POST",
+            headers: {
+              "Authorization": `Bot ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ components: chunk })
+          });
+          if (postRes.ok) {
+            const postData = await postRes.json();
+            newExtraIds.push(postData.id);
+          }
+        }
+      }
+
+      // Delete any leftover old extra messages if dropdown count decreased
+      for (let i = extraComponentChunks.length; i < oldExtraIds.length; i++) {
+        if (targetChannelForExtra) {
+          await fetch(`https://discord.com/api/v10/channels/${targetChannelForExtra}/messages/${oldExtraIds[i]}`, {
+            method: "DELETE",
+            headers: { "Authorization": `Bot ${token}` }
+          }).catch(() => {});
+        }
+      }
+
       // Bug fix: explicitly set panelId so Mongoose required validation passes
       dbGuild.ticketPanels[panelIndex] = {
         ...existingPanel.toObject(),
         panelId,
+        extraMessageIds: newExtraIds,
         panelChannelId,
         ticketTargetChannelId: ticketTargetChannelId || "",
         managerRoleId: managerRoleId || "",
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
         categories: categories || [],
+        dropdownMenus: normalizedDropdowns,
         panelType: resolvedPanelType,
         dropdownPlaceholder: dropdownPlaceholder || "Select a product to open a ticket...",
         buttonLabel: buttonLabel || "Create Ticket",
@@ -258,6 +348,16 @@ export async function POST(req: NextRequest) {
         });
         if (!discordRes.ok && discordRes.status !== 404) {
           console.warn("Failed to delete Discord message.");
+        }
+      }
+
+      const extraIds: string[] = (existingPanel as any).extraMessageIds || [];
+      for (const extraId of extraIds) {
+        if (existingPanel.panelChannelId) {
+          await fetch(`https://discord.com/api/v10/channels/${existingPanel.panelChannelId}/messages/${extraId}`, {
+            method: "DELETE",
+            headers: { "Authorization": `Bot ${token}` }
+          }).catch(() => {});
         }
       }
 
