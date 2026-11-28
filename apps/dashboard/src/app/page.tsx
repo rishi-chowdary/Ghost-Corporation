@@ -44,13 +44,10 @@ export default function Home() {
   const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string }[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
 
-  const [simulatorState, setSimulatorState] = useState<"idle" | "scanning" | "completed">("idle");
-  const [simSteps, setSimSteps] = useState<string[]>([]);
-  const [threatScore, setThreatScore] = useState<number>(0);
-
   // Guild Channels & Roles lists fetched from Discord API
   const [guildChannels, setGuildChannels] = useState<{ id: string; name: string }[]>([]);
   const [guildVoiceChannels, setGuildVoiceChannels] = useState<{ id: string; name: string }[]>([]);
+  const [guildCategories, setGuildCategories] = useState<{ id: string; name: string }[]>([]);
   const [guildRoles, setGuildRoles] = useState<{ id: string; name: string }[]>([]);
   const [isLoadingGuildInfo, setIsLoadingGuildInfo] = useState(false);
 
@@ -529,6 +526,7 @@ export default function Home() {
       if (res.ok) {
         setGuildChannels(data.channels || []);
         setGuildVoiceChannels(data.voiceChannels || []);
+        setGuildCategories(data.categories || []);
         setGuildRoles(data.roles || []);
       }
     } catch (err) {
@@ -982,33 +980,7 @@ export default function Home() {
     return found ? `#${found.name}` : `ID: ${id}`;
   };
 
-  // Run Threat Simulator Action
-  const startSimulation = () => {
-    if (simulatorState === "scanning") return;
-    setSimulatorState("scanning");
-    setSimSteps([]);
-    setThreatScore(0);
-
-    const steps = [
-      "Scanning server invitation patterns...",
-      "Analyzing user join-rate anomalies (Mass Raid Detection)...",
-      "Evaluating account ages and alt-account profiles...",
-      "Intercepting malicious phishing links & token grabbers...",
-      "Validating webhook permissions & role escalation risks...",
-    ];
-
-    steps.forEach((step, idx) => {
-      setTimeout(() => {
-        setSimSteps((prev) => [...prev, step]);
-        if (idx === steps.length - 1) {
-          setTimeout(() => {
-            setSimulatorState("completed");
-            setThreatScore(98);
-          }, 800);
-        }
-      }, (idx + 1) * 900);
-    });
-  };
+  const selectedGuild = guildsList.find((g) => g.id === selectedGuildId);
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050508]">
@@ -1117,34 +1089,35 @@ export default function Home() {
       ) : (
         <>
           {/* Navigation Header */}
-          <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050508]/80 backdrop-blur-md">
-            <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-              <div className="flex items-center gap-3">
-                <div className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-red-600/10 border border-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.1)]">
-                  <Shield className="h-5 w-5 text-red-500" />
-                  <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 animate-ping" />
+          <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#050508]/85 backdrop-blur-xl">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500/20 to-rose-600/5 border border-red-500/25 shadow-[0_0_20px_rgba(239,68,68,0.15)]">
+                  <Shield className="h-4 w-4 sm:h-5 sm:w-5 text-red-500" />
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#050508]" />
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-lg font-black tracking-wider text-white">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-base sm:text-lg font-black tracking-wider text-white truncate">
                     GHOST <span className="text-red-500">CORP</span>
                   </span>
-                  <span className="text-[10px] tracking-widest text-zinc-500 uppercase">
-                    Operating System
+                  <span className="text-[9px] sm:text-[10px] tracking-widest text-zinc-500 uppercase truncate">
+                    Command Console
                   </span>
                 </div>
               </div>
 
-              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-400">
+              {/* Desktop Server Selector & Invite */}
+              <div className="hidden md:flex items-center gap-3">
                 {guildsList.length > 0 && (
-                  <div className="relative flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5">
-                    <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Server:</span>
+                  <div className="relative flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-1.5 hover:border-white/20 transition-colors">
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Server</span>
                     <select
                       value={selectedGuildId || ""}
                       onChange={(e) => setSelectedGuildId(e.target.value)}
-                      className="bg-transparent text-white text-sm font-bold outline-none cursor-pointer max-w-[150px] truncate"
+                      className="bg-transparent text-white text-sm font-semibold outline-none cursor-pointer max-w-[200px] truncate"
                     >
                       {guildsList.map(g => (
-                        <option key={g.id} value={g.id} className="bg-[#050508] text-white py-1">{g.name}</option>
+                        <option key={g.id} value={g.id} className="bg-[#0a0a0f] text-white py-1">{g.name}</option>
                       ))}
                     </select>
                   </div>
@@ -1154,91 +1127,100 @@ export default function Home() {
                     href={`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=bot+applications.commands`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors"
+                    className="flex items-center gap-1.5 bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-400 hover:text-red-300 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Bot</span>
                   </a>
                 )}
-                <a href="#features" className="transition-colors hover:text-white">Features</a>
-                <a href="#dashboard" className="transition-colors hover:text-white">Web Portal</a>
-              </nav>
+              </div>
 
-              <div className="flex items-center gap-4">
-                <span className="hidden sm:inline-block text-xs font-mono text-zinc-500">
-                  SECURE NODE: <span className="text-emerald-400">{authUsername}</span>
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                <span className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/5 border border-emerald-500/15 text-xs font-mono text-zinc-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-emerald-400 font-semibold">{authUsername}</span>
                 </span>
                 <button
                   onClick={handleLogout}
-                  className="relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 px-4 py-2 text-xs font-bold text-white transition-all duration-300 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.09] hover:border-white/20 px-3 sm:px-4 py-2 text-xs font-semibold text-zinc-200 transition-all cursor-pointer"
                 >
-                  <span>Terminate Session</span>
+                  <Lock className="h-3.5 w-3.5 text-zinc-400 sm:hidden" />
+                  <span className="hidden sm:inline">Sign Out</span>
+                  <span className="sm:hidden">Exit</span>
                 </button>
               </div>
             </div>
+
+            {/* Mobile/Tablet Server Selector Bar */}
+            {(guildsList.length > 0 || clientId) && (
+              <div className="md:hidden border-t border-white/[0.05] px-4 py-2.5 flex items-center justify-between gap-2 bg-black/30">
+                {guildsList.length > 0 && (
+                  <div className="flex-1 min-w-0 flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <span className="text-[10px] font-bold text-zinc-500 uppercase shrink-0">Server</span>
+                    <select
+                      value={selectedGuildId || ""}
+                      onChange={(e) => setSelectedGuildId(e.target.value)}
+                      className="w-full bg-transparent text-white text-xs font-semibold outline-none cursor-pointer truncate"
+                    >
+                      {guildsList.map(g => (
+                        <option key={g.id} value={g.id} className="bg-[#0a0a0f] text-white">{g.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {clientId && (
+                  <a
+                    href={`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=bot+applications.commands`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 flex items-center gap-1 bg-red-600/15 border border-red-500/30 text-red-400 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Bot</span>
+                  </a>
+                )}
+              </div>
+            )}
           </header>
 
       {/* Main Container */}
-      <main className="relative z-10 mx-auto max-w-7xl px-6">
-        
-        {/* Hero Section */}
-        <section className="py-20 md:py-32 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/5 px-4 py-1.5 text-xs font-semibold text-red-400 backdrop-blur-md">
-              <Sparkles className="h-3 w-3 animate-pulse" />
-              <span>Ghost Shield v2.4 Enterprise Cyber-Defense</span>
+      <main className="relative z-10 mx-auto max-w-7xl px-3 sm:px-6 py-5 sm:py-8">
+
+        {/* Compact Server Status & Overview Strip */}
+        <section id="dashboard" className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold text-zinc-400 mb-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>{selectedGuild ? selectedGuild.name : "Select a Server"}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                Server Control Center
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-zinc-400">
+                Configure protection, moderation, tickets, and server automation in real time.
+              </p>
             </div>
 
-            <h1 className="mt-8 text-4xl font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
-              Protect. Moderate.
-              <span className="block mt-2 bg-gradient-to-r from-red-500 via-rose-500 to-indigo-500 bg-clip-text text-transparent">
-                Automate.
-              </span>
-            </h1>
-
-            <p className="mx-auto mt-6 max-w-2xl text-base text-zinc-400 sm:text-lg">
-              Replaces Carl-bot, Dyno, MEE6, Wick, and Ticket Tool with a singular, militarily secure, 
-              AI-driven platform. Zero latency. Infinite scale. Complete command sovereignty.
-            </p>
-
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-              <a
-                href="#dashboard"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-bold text-black transition-all hover:bg-zinc-200"
-              >
-                <span>Access Console</span>
-                <ChevronRight className="h-4 w-4" />
-              </a>
-              <button
-                onClick={startSimulation}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition-all hover:bg-white/10 hover:border-white/20"
-              >
-                <Activity className="h-4 w-4" />
-                <span>Simulate Threat</span>
-              </button>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+              <div className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.07] text-center">
+                <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Tickets</p>
+                <p className="text-base sm:text-lg font-extrabold text-emerald-400">{ticketPanels.length}</p>
+              </div>
+              <div className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.07] text-center">
+                <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Feeds</p>
+                <p className="text-base sm:text-lg font-extrabold text-red-400">{feeds.length}</p>
+              </div>
+              <div className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.07] text-center">
+                <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Channels</p>
+                <p className="text-base sm:text-lg font-extrabold text-blue-400">{guildChannels.length}</p>
+              </div>
             </div>
-          </motion.div>
-        </section>
-
-        {/* Real-time Dashboard Controls Section */}
-        <section id="dashboard" className="py-20 border-t border-white/5">
-          <div className="max-w-3xl mx-auto text-center mb-12">
-            <span className="text-xs font-bold tracking-widest text-red-500 uppercase">Interactive Command Center</span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Control Panel & Live Integrations
-            </h2>
-            <p className="mt-3 text-zinc-400">
-              Select a module from the tab bar below to configure features on your server.
-            </p>
           </div>
 
-          <div className="glass-card rounded-2xl p-6 border border-zinc-800/80 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+          <div className="glass-card rounded-2xl p-4 sm:p-6 lg:p-7">
             {/* Custom Tab Switcher */}
-            <div className="flex overflow-x-auto gap-2.5 border-b border-white/10 pb-4 mb-8 no-scrollbar scroll-smooth">
+            <div className="flex overflow-x-auto gap-2 border-b border-white/[0.08] pb-4 mb-6 sm:mb-8 no-scrollbar scroll-smooth snap-x">
               {[
                 { id: "shield", label: "Ghost Shield", icon: Shield, badge: "DEFENSE", color: "from-red-600 to-rose-600 shadow-red-600/30" },
                 { id: "mod", label: "Moderation", icon: Hammer, badge: "AUTO", color: "from-amber-600 to-orange-600 shadow-amber-600/30" },
@@ -1335,13 +1317,13 @@ export default function Home() {
                           {shieldAntiLink ? "ENABLED" : "DISABLED"}
                         </button>
                       </div>
-                      <div className="flex justify-between items-center">
+                      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 pt-1">
                         <span>Mass-Nuke Protection</span>
-                        <div className="flex gap-2 items-center">
+                        <div className="flex gap-2 items-center justify-between sm:justify-end">
                           <select 
                             value={shieldAntiNukePunishment}
                             onChange={(e) => setShieldAntiNukePunishment(e.target.value as any)}
-                            className="bg-black border border-zinc-800 rounded px-2 py-1 text-sm outline-none focus:border-zinc-700 text-white"
+                            className="bg-black border border-zinc-800 rounded px-2 py-1 text-xs sm:text-sm outline-none focus:border-zinc-700 text-white"
                           >
                             <option value="STRIP_ROLES">Strip Roles</option>
                             <option value="KICK">Kick</option>
@@ -1356,8 +1338,8 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="pt-2 p-5 rounded-xl border border-amber-500/20 bg-amber-500/5 space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="pt-2 p-4 sm:p-5 rounded-xl border border-amber-500/20 bg-amber-500/5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="font-bold text-white flex items-center gap-2">
                         <span className="text-amber-400">🔞</span>
@@ -1370,7 +1352,7 @@ export default function Home() {
                     </div>
                     <button
                       onClick={() => setAgeGateEnabled(!ageGateEnabled)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      className={`self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                         ageGateEnabled
                           ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
                           : "bg-zinc-800 text-zinc-400 border border-zinc-700"
@@ -1385,7 +1367,7 @@ export default function Home() {
                       <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                         Minimum Account Age (days)
                       </label>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <input
                           type="number"
                           min={1}
@@ -1454,8 +1436,8 @@ export default function Home() {
                   </div>
                 )}
 
-                <div className="p-5 rounded-xl border border-white/5 bg-white/5 space-y-5">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 sm:p-5 rounded-xl border border-white/5 bg-white/5 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="font-bold text-white flex items-center gap-2">
                         <Hammer className="h-4 w-4 text-amber-500" />
@@ -1465,7 +1447,7 @@ export default function Home() {
                     </div>
                     <button
                       onClick={() => setSpamFilterEnabled(!spamFilterEnabled)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      className={`self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                         spamFilterEnabled
                           ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
                           : "bg-zinc-800 text-zinc-400 border border-zinc-700"
@@ -1530,7 +1512,7 @@ export default function Home() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6 pt-4 border-t border-white/5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pt-4 border-t border-white/5">
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Max Offenses</label>
                       <input
@@ -1710,20 +1692,20 @@ export default function Home() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-zinc-300">Target Ticket Log Channel</label>
+                          <label className="text-xs font-semibold text-zinc-300">Target Ticket Category</label>
                           <select
                             value={ticketTargetChannelId}
                             onChange={(e) => setTicketTargetChannelId(e.target.value)}
                             className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                           >
-                            <option value="">Select a channel...</option>
-                            {guildChannels.map((c) => (
+                            <option value="">Select a category...</option>
+                            {guildCategories.map((c) => (
                               <option key={c.id} value={c.id}>
-                                #{c.name}
+                                📁 {c.name}
                               </option>
                             ))}
                           </select>
-                          <p className="text-[10px] text-zinc-500">The single channel where all tickets (private threads) will be generated.</p>
+                          <p className="text-[10px] text-zinc-500">The Discord category where private ticket channels will be created (visible only to the ticket creator and staff).</p>
                         </div>
 
                         <div className="space-y-1.5">
@@ -1743,7 +1725,7 @@ export default function Home() {
                           <p className="text-[10px] text-zinc-500">This role will be able to manage, review, chat, and close tickets.</p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Panel Title</label>
                             <input 
@@ -1833,7 +1815,7 @@ export default function Home() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Embed Color (Hex)</label>
                             <div className="flex gap-2">
@@ -1874,7 +1856,7 @@ export default function Home() {
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Author Name</label>
                             <input 
@@ -1896,7 +1878,7 @@ export default function Home() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Footer Text</label>
                             <input 
@@ -1930,7 +1912,7 @@ export default function Home() {
                           <p className="text-[10px] text-zinc-500">Enter a Role ID (e.g. <code className="text-emerald-400">987654321</code>), <code className="text-emerald-400">@everyone</code>, or <code className="text-emerald-400">@here</code>. Leave blank to disable.</p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5 mt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/5 mt-2">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Close Ticket Button Label</label>
                             <input 
@@ -1940,10 +1922,10 @@ export default function Home() {
                               onChange={(e) => setTicketCloseBtnLabel(e.target.value)}
                               className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                             />
-                            <p className="text-[10px] text-zinc-500">Label on the 🔒 button inside the ticket thread.</p>
+                            <p className="text-[10px] text-zinc-500">Label on the 🔒 button inside the ticket channel.</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-zinc-300">Thread Welcome Title</label>
+                            <label className="text-xs font-semibold text-zinc-300">Ticket Welcome Title</label>
                             <input 
                               type="text" 
                               placeholder="🎫 Support Ticket Created"
@@ -2053,9 +2035,9 @@ export default function Home() {
                       <p>🔒 Tickets created will only be visible to the user who clicked the button and server administrators.</p>
                     </div>
 
-                    {/* Ticket Thread Preview */}
+                    {/* Ticket Channel Preview */}
                     <div className="space-y-2">
-                      <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mt-4">Thread Preview (inside ticket)</h4>
+                      <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mt-4">Ticket Channel Preview</h4>
                       <div className="p-4 rounded-xl bg-[#313338] border border-[#1e1f22] shadow-xl">
                         <div className="flex items-start gap-2 mb-3">
                           <div className="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-xs font-bold text-white shrink-0">G</div>
@@ -3187,93 +3169,16 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Features Showcase */}
-        <section id="features" className="py-20 border-t border-white/5">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold tracking-widest text-red-500 uppercase">SOVEREIGN SERVER CONTROL</span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              One Bot to Govern Them All.
-            </h2>
-            <p className="mt-4 text-zinc-400">
-              Ghost bundles every critical management feature into a unified modular dashboard, 
-              optimizing memory usage and reducing server ping times.
-            </p>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              {
-                icon: Shield,
-                title: "Ghost Shield Protection",
-                desc: "Defeats malicious raids, permission updates, mass kicks, and channel deletions instantly using auto-rollback snapshots.",
-                glow: "glow-overlay-crimson",
-                hoverClass: "glass-card-hover"
-              },
-              {
-                icon: Hammer,
-                title: "Professional Moderation",
-                desc: "Integrated warn levels, temp-bans, mute frameworks, logs, regex filter automations, and note storage tools.",
-                glow: "glow-overlay-blue",
-                hoverClass: "glass-card-hover-blue"
-              },
-              {
-                icon: Ticket,
-                title: "Enterprise Ticket Center",
-                desc: "Infinite panels, dynamic departments, interactive buttons, custom forms, rating reports, and HTML/PDF archives.",
-                glow: "glow-overlay-crimson",
-                hoverClass: "glass-card-hover"
-              },
-              {
-                icon: UserCheck,
-                title: "Rich Welcome / Boost Customizations",
-                desc: "Creates dynamically composed Canvas welcome cards, rules verification logic, and custom boosts tracking.",
-                glow: "glow-overlay-blue",
-                hoverClass: "glass-card-hover-blue"
-              },
-              {
-                icon: ScrollText,
-                title: "Absolute Auditing Logs",
-                desc: "Tracks edits, deletes, voice states, invite logs, ticket transitions, payment cycles, and dashboard configurations.",
-                glow: "glow-overlay-crimson",
-                hoverClass: "glass-card-hover"
-              },
-              {
-                icon: Bot,
-                title: "Ghost Intelligence (AI)",
-                desc: "Scam detector systems, AI auto responses, toxicity filters, ticket support agent auto replies, and message summaries.",
-                glow: "glow-overlay-blue",
-                hoverClass: "glass-card-hover-blue"
-              }
-            ].map((feat, i) => (
-              <div key={i} className={`relative overflow-hidden glass-card rounded-2xl p-6 border border-white/5 ${feat.hoverClass}`}>
-                {/* Glow Background */}
-                <div className={`absolute top-[-20%] left-[-20%] ${feat.glow} opacity-60`} />
-                <div className="relative z-10">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 border border-white/10 mb-5">
-                    <feat.icon className="h-6 w-6 text-zinc-100" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white">{feat.title}</h3>
-                  <p className="mt-3 text-sm text-zinc-400 leading-relaxed">{feat.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 bg-[#050508]/60 py-12">
-        <div className="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-6 text-sm text-zinc-500">
+      {/* Minimal Footer */}
+      <footer className="border-t border-white/[0.06] bg-[#050508]/70 py-6 mt-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-white">GHOST CORP</span>
-            <span>&copy; {new Date().getFullYear()} All Rights Reserved.</span>
+            <span className="font-extrabold text-zinc-300 tracking-wider">GHOST CORP</span>
+            <span>&copy; {new Date().getFullYear()}</span>
           </div>
-          <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-            <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
-            <a href="#" className="hover:text-white transition-colors">Discord Server</a>
-          </div>
+          <span className="text-[11px] text-zinc-600">Enterprise Discord Control Console</span>
         </div>
       </footer>
         </>

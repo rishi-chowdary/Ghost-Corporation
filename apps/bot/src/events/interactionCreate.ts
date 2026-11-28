@@ -1,4 +1,15 @@
-import { Interaction, GuildMember, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import {
+  Interaction,
+  GuildMember,
+  ChannelType,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+} from "discord.js";
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
 import { GhostClient } from "../client";
@@ -138,28 +149,12 @@ async function handleTicketButton(interaction: any): Promise<void> {
       return;
     }
 
-    // Fetch the target log/thread channel
-    const targetChannel = await guild.channels.fetch(config.ticketTargetChannelId);
-    if (!targetChannel || targetChannel.type !== ChannelType.GuildText) {
-      await interaction.editReply("❌ The configured ticket channel is invalid or not a text channel.");
+    // Fetch the allocated ticket category
+    const targetCategory = await guild.channels.fetch(config.ticketTargetChannelId);
+    if (!targetCategory || targetCategory.type !== ChannelType.GuildCategory) {
+      await interaction.editReply("❌ The configured ticket target is invalid or not a category. Please ask an administrator to select a Category in the dashboard.");
       return;
     }
-
-    // Ensure the user has permission to view the parent channel so Discord allows them to be added to the thread
-    await targetChannel.permissionOverwrites.edit(interaction.user.id, {
-      ViewChannel: true,
-      SendMessagesInThreads: true
-    });
-
-    // Ensure the manager role has permission to manage and view the ticket thread
-    if (config.managerRoleId) {
-      await targetChannel.permissionOverwrites.edit(config.managerRoleId, {
-        ViewChannel: true,
-        SendMessagesInThreads: true,
-        ManageThreads: true
-      });
-    }
-
 
     // Extract category if available
     let categoryName = "Ticket";
@@ -172,22 +167,65 @@ async function handleTicketButton(interaction: any): Promise<void> {
       }
     }
 
-    // Create a private thread for the ticket
-    const ticketThreadName = `${categoryName}: ${interaction.user.username} (${interaction.user.id})`;
-    const ticketThread = await targetChannel.threads.create({
-      name: ticketThreadName,
-      autoArchiveDuration: 10080, // 1 week
-      type: ChannelType.PrivateThread,
-      invitable: false,
-      reason: `Ticket created by ${interaction.user.tag}`
+    // Build a sanitized channel name for the private ticket channel
+    const safeCategory = categoryName.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "ticket";
+    const safeUsername = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "user";
+    const ticketChannelName = `${safeCategory}-${safeUsername}`.slice(0, 95);
+
+    // Restrict visibility: deny @everyone, allow only ticket creator, bot, and optional manager role
+    const permissionOverwrites: any[] = [
+      {
+        id: guild.id,
+        deny: [PermissionFlagsBits.ViewChannel],
+      },
+      {
+        id: interaction.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles,
+          PermissionFlagsBits.EmbedLinks,
+        ],
+      },
+      {
+        id: interaction.client.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageChannels,
+          PermissionFlagsBits.ManageMessages,
+        ],
+      },
+    ];
+
+    if (config.managerRoleId) {
+      permissionOverwrites.push({
+        id: config.managerRoleId,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageMessages,
+          PermissionFlagsBits.ManageChannels,
+        ],
+      });
+    }
+
+    // Create a private text channel inside the allocated category
+    const ticketChannel = await guild.channels.create({
+      name: ticketChannelName,
+      type: ChannelType.GuildText,
+      parent: targetCategory.id,
+      topic: `Ticket Owner: ${interaction.user.tag} (${interaction.user.id}) | Category: ${categoryName}`,
+      permissionOverwrites,
+      reason: `Ticket created by ${interaction.user.tag}`,
     });
 
-    // Add the user to the private thread
-    await ticketThread.members.add(interaction.user.id);
-
-    // Send a welcome message in the new private thread
+    // Send a welcome message in the new private ticket channel
     const defaultWelcome = `Welcome, <@${interaction.user.id}>! Please describe your issue or inquiry, and a staff member will assist you shortly.`;
-    const threadWelcomeText = config.welcomeMessage
+    const channelWelcomeText = config.welcomeMessage
       ? config.welcomeMessage
           .replace(/{user}/g, `<@${interaction.user.id}>`)
           .replace(/{username}/g, interaction.user.username)
@@ -195,7 +233,7 @@ async function handleTicketButton(interaction: any): Promise<void> {
 
     const welcomeEmbed = new EmbedBuilder()
       .setTitle(embedTitle)
-      .setDescription(threadWelcomeText)
+      .setDescription(channelWelcomeText)
       .setColor(config.color ? parseInt(String(config.color).replace(/^#/, ""), 16) : 0x10b981)
       .setTimestamp();
       
@@ -225,17 +263,58 @@ async function handleTicketButton(interaction: any): Promise<void> {
       ? `<@${interaction.user.id}> ${mentionStr}`
       : `<@${interaction.user.id}>`;
 
-    await ticketThread.send({
+    await ticketChannel.send({
       content: messageContent,
       embeds: [welcomeEmbed],
       components: [actionRow]
     });
 
+    // Collect all ticket channels in this category that the user has permission to view (added 1 by 1)
+    const allGuildChannels = await guild.channels.fetch();
+    const visibleTicketChannels = Array.from(allGuildChannels.values())
+      .filter(
+        (ch): ch is any =>
+          !!ch &&
+          ch.type === ChannelType.GuildText &&
+          ch.parentId === targetCategory.id &&
+          !!ch.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)
+      )
+      .sort((a, b) => (a.createdTimestamp ?? 0) - (b.createdTimestamp ?? 0))
+      .slice(-25);
+
+    const replyComponents: any[] = [];
+
+    const jumpButton = new ButtonBuilder()
+      .setLabel(`Go to #${ticketChannel.name}`.slice(0, 80))
+      .setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/${guildId}/${ticketChannel.id}`)
+      .setEmoji("🔗");
+    replyComponents.push(new ActionRowBuilder<ButtonBuilder>().addComponents(jumpButton));
+
+    if (visibleTicketChannels.length > 0) {
+      const selectMenu = new StringSelectMenuBuilder()
+        .setCustomId("ticket_channel_select")
+        .setPlaceholder("📂 Select a ticket channel to jump to...")
+        .addOptions(
+          visibleTicketChannels.map((ch, idx) =>
+            new StringSelectMenuOptionBuilder()
+              .setLabel(`${idx + 1}. #${ch.name}`.slice(0, 100))
+              .setValue(ch.id)
+              .setDescription(`Click to go to #${ch.name}`.slice(0, 100))
+              .setEmoji("🎫")
+          )
+        );
+      replyComponents.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu));
+    }
+
     // Reply to the user ephemerally
-    await interaction.editReply(
-      `✅ **Ticket Created!**\n` +
-      `Your private support ticket has been created here: <#${ticketThread.id}>`
-    );
+    await interaction.editReply({
+      content:
+        `✅ **Ticket Created!**\n` +
+        `Your private support ticket has been created here: <#${ticketChannel.id}>\n\n` +
+        `Use the dropdown below to view and jump to your ticket channels:`,
+      components: replyComponents,
+    });
 
   } catch (error: any) {
     logger.error(
@@ -264,12 +343,22 @@ async function handleTicketButton(interaction: any): Promise<void> {
  */
 async function handleCloseTicketButton(interaction: any): Promise<void> {
   try {
-    if (!interaction.channel?.isThread()) {
-      await interaction.reply({ content: "❌ This button can only be used in ticket threads.", ephemeral: true });
+    const isThread = interaction.channel?.isThread();
+    const isTicketTextChannel =
+      interaction.channel?.type === ChannelType.GuildText &&
+      typeof interaction.channel.topic === "string" &&
+      interaction.channel.topic.includes("Ticket Owner:");
+
+    if (!isThread && !isTicketTextChannel) {
+      await interaction.reply({ content: "❌ This button can only be used in ticket channels or threads.", ephemeral: true });
       return;
     }
-    
-    const isCreator = interaction.channel.name.includes(`(${interaction.user.id})`);
+
+    const creatorMatch = interaction.channel.topic?.match(/\((\d+)\)/);
+    const creatorId = creatorMatch ? creatorMatch[1] : null;
+    const isCreator = isThread
+      ? interaction.channel.name.includes(`(${interaction.user.id})`)
+      : creatorId === interaction.user.id;
     
     let isWhitelisted = false;
     let isManager = false;
@@ -302,10 +391,23 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
     }
 
     await interaction.reply({ content: `🔒 Ticket is being closed by <@${interaction.user.id}>...` });
-    
-    // Lock and archive the thread
-    await interaction.channel.setLocked(true, `Closed by ${interaction.user.tag}`);
-    await interaction.channel.setArchived(true, `Closed by ${interaction.user.tag}`);
+
+    if (isThread) {
+      // Lock and archive legacy thread
+      await interaction.channel.setLocked(true, `Closed by ${interaction.user.tag}`);
+      await interaction.channel.setArchived(true, `Closed by ${interaction.user.tag}`);
+    } else {
+      // Hide and lock ticket channel from the creator while preserving it for staff
+      if (creatorId) {
+        await interaction.channel.permissionOverwrites.edit(creatorId, {
+          ViewChannel: false,
+          SendMessages: false,
+        }).catch(() => {});
+      }
+      if (!interaction.channel.name.startsWith("closed-")) {
+        await interaction.channel.setName(`closed-${interaction.channel.name}`.slice(0, 100)).catch(() => {});
+      }
+    }
   } catch (error: any) {
     logger.error({ error }, "Error processing close ticket button click");
     if (!interaction.replied && !interaction.deferred) {
@@ -314,7 +416,57 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
   }
 }
 
+/**
+ * Handles selection of a ticket channel from the dropdown menu.
+ */
+async function handleTicketChannelSelect(interaction: any): Promise<void> {
+  try {
+    const selectedChannelId = interaction.values?.[0];
+    if (!selectedChannelId || !interaction.guild) return;
+
+    const channel = await interaction.guild.channels.fetch(selectedChannelId).catch(() => null);
+    const member = interaction.member as GuildMember | null;
+
+    if (!channel || !member || !channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) {
+      await interaction.reply({
+        content: "🚫 You do not have permission to view that ticket channel.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const jumpBtn = new ButtonBuilder()
+      .setLabel(`Go to #${channel.name}`.slice(0, 80))
+      .setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/${interaction.guildId}/${channel.id}`)
+      .setEmoji("🔗");
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(jumpBtn);
+
+    await interaction.reply({
+      content: `📍 **Jump to Ticket:** <#${channel.id}>`,
+      components: [row],
+      ephemeral: true,
+    });
+  } catch (error: any) {
+    logger.error({ error }, "Error handling ticket channel select");
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "❌ Failed to open the selected ticket channel.", ephemeral: true }).catch(() => {});
+    }
+  }
+}
+
 export async function handleInteraction(interaction: Interaction) {
+  // Handle string select menu interactions
+  if (interaction.isStringSelectMenu()) {
+    if (interaction.customId === "ticket_channel_select") {
+      await handleTicketChannelSelect(interaction).catch((err) => {
+        logger.error({ err }, "Failed handling ticket channel select");
+      });
+    }
+    return;
+  }
+
   // Handle button interactions
   if (interaction.isButton()) {
     if (interaction.customId === "verify_user") {

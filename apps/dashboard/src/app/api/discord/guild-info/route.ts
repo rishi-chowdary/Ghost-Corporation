@@ -51,6 +51,14 @@ export async function GET(req: NextRequest) {
         name: c.name,
       }));
 
+    // Filter for Category Channels (type = 4)
+    const categories = rawChannels
+      .filter((c: any) => c.type === 4)
+      .map((c: any) => ({
+        id: c.id,
+        name: c.name,
+      }));
+
     // 2. Fetch Guild Roles
     const rolesRes = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
       headers: {
@@ -75,6 +83,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       channels: textChannels,
       voiceChannels: voiceChannels,
+      categories: categories,
       roles: guildRoles,
     });
   } catch (err: any) {
