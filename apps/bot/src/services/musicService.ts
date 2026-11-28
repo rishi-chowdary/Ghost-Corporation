@@ -252,6 +252,13 @@ export async function enqueueTracks(
   let state = guildMusicMap.get(guild.id);
 
   if (!state) {
+    if (!voiceChannel.joinable) {
+      throw new Error("I do not have permission to join your voice channel.");
+    }
+    if (!voiceChannel.speakable) {
+      throw new Error("I do not have permission to speak in your voice channel.");
+    }
+
     const connection = joinVoiceChannel({
       channelId: voiceChannel.id,
       guildId: guild.id,
@@ -259,9 +266,14 @@ export async function enqueueTracks(
       selfDeaf: true,
     });
 
-    await entersState(connection, VoiceConnectionStatus.Ready, 15_000).catch((err) => {
+    connection.on("error", (err) => {
+      logger.error({ err, guildId: guild.id }, "VoiceConnection error");
+    });
+
+    await entersState(connection, VoiceConnectionStatus.Ready, 20_000).catch((err) => {
+      logger.error({ err, guildId: guild.id, status: connection.state.status }, "VoiceConnection failed to reach Ready");
       connection.destroy();
-      throw err;
+      throw new Error("Could not connect to the voice channel in time. Please check bot Connect/Speak permissions and try again.");
     });
 
     const player = createAudioPlayer({
