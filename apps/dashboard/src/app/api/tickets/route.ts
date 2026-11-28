@@ -93,34 +93,52 @@ export async function POST(req: NextRequest) {
             },
           ];
 
-    const buildSelectRow = (menu: any) => ({
-      type: 1,
-      components: [
-        {
-          type: 3,
-          custom_id: `create_ticket_select_${panelId}_${menu.id}`,
-          placeholder: (menu.placeholder || "Select a product to open a ticket...").slice(0, 150),
-          min_values: 1,
-          max_values: 1,
-          options: (menu.options && menu.options.length > 0
-            ? menu.options.slice(0, 25)
-            : [
-                {
-                  id: "default",
-                  name: "Support",
-                  buttonLabel: buttonLabel || "Create Ticket",
-                  description: "Open a private support ticket",
-                },
-              ]
-          ).map((opt: any) => ({
-            label: (opt.buttonLabel || opt.name || "Create Ticket").slice(0, 100),
-            value: String(opt.id),
-            ...(opt.description ? { description: String(opt.description).slice(0, 100) } : {}),
-            emoji: { name: "🛒" },
-          })),
-        },
-      ],
-    });
+    const buildSelectRow = (menu: any) => {
+      const rawOptions =
+        menu.options && menu.options.length > 0
+          ? menu.options.slice(0, 25)
+          : [
+              {
+                id: "default",
+                name: "Support",
+                buttonLabel: buttonLabel || "Create Ticket",
+                description: "Open a private support ticket",
+              },
+            ];
+
+      const seenValues = new Set<string>();
+      const options = rawOptions.map((opt: any, idx: number) => {
+        let val = String(opt.id || `opt_${idx}`).slice(0, 100) || `opt_${idx}`;
+        if (seenValues.has(val)) {
+          val = `${val}_${idx}`.slice(0, 100);
+        }
+        seenValues.add(val);
+
+        const label = String(opt.buttonLabel || opt.name || "Create Ticket").trim().slice(0, 100) || "Create Ticket";
+        const desc = opt.description ? String(opt.description).trim().slice(0, 100) : "";
+
+        return {
+          label,
+          value: val,
+          ...(desc ? { description: desc } : {}),
+          emoji: { name: "🛒" },
+        };
+      });
+
+      return {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: `create_ticket_select_${panelId}_${menu.id}`.slice(0, 100),
+            placeholder: String(menu.placeholder || "Select a product to open a ticket...").trim().slice(0, 150) || "Select a product...",
+            min_values: 1,
+            max_values: 1,
+            options,
+          },
+        ],
+      };
+    };
 
     const allDropdownRows =
       resolvedPanelType === "dropdown" ? normalizedDropdowns.map(buildSelectRow) : [];
@@ -160,17 +178,20 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const isValidHttpUrl = (val?: string) => !!val && /^https?:\/\/.+/i.test(val.trim());
+    const parsedColor = color ? parseInt(String(color).replace(/^#/, ""), 16) : NaN;
+
     // Construct primary payload for Discord
     const embedPayload = {
       embeds: [
         {
-          title: title || "Support Tickets",
-          description: description || "Select a product or category below to open a private support ticket.",
-          color: color ? parseInt(color.replace(/^#/, ''), 16) : 0x10b981,
-          ...(imageUrl ? { image: { url: imageUrl } } : {}),
-          ...(thumbnailUrl ? { thumbnail: { url: thumbnailUrl } } : {}),
-          ...(footerText ? { footer: { text: footerText, icon_url: footerIconUrl || undefined } } : {}),
-          ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
+          title: (title || "Support Tickets").slice(0, 256),
+          description: (description || "Select a product or category below to open a private support ticket.").slice(0, 4096),
+          color: Number.isFinite(parsedColor) ? parsedColor : 0x10b981,
+          ...(isValidHttpUrl(imageUrl) ? { image: { url: imageUrl.trim() } } : {}),
+          ...(isValidHttpUrl(thumbnailUrl) ? { thumbnail: { url: thumbnailUrl.trim() } } : {}),
+          ...(footerText ? { footer: { text: String(footerText).slice(0, 2048), ...(isValidHttpUrl(footerIconUrl) ? { icon_url: footerIconUrl.trim() } : {}) } } : {}),
+          ...(authorName ? { author: { name: String(authorName).slice(0, 256), ...(isValidHttpUrl(authorIconUrl) ? { icon_url: authorIconUrl.trim() } : {}) } } : {}),
         }
       ],
       components: primaryComponents,
@@ -189,7 +210,10 @@ export async function POST(req: NextRequest) {
       });
 
       if (!discordRes.ok) {
-        return NextResponse.json({ error: "Failed to post the embed panel to your Discord channel. Check bot permissions." }, { status: 400 });
+        const errBody = await discordRes.json().catch(() => ({}));
+        console.error("Discord POST panel error:", discordRes.status, errBody);
+        const detail = errBody?.message ? `Discord API (${discordRes.status}): ${errBody.message}` : "Failed to post the embed panel to your Discord channel. Check bot permissions.";
+        return NextResponse.json({ error: detail, details: errBody?.errors }, { status: 400 });
       }
 
       const discordData = await discordRes.json();
