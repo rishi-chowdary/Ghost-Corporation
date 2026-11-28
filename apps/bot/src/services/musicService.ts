@@ -4,12 +4,14 @@ import {
   createAudioPlayer,
   createAudioResource,
   entersState,
+  generateDependencyReport,
   joinVoiceChannel,
   NoSubscriberBehavior,
   StreamType,
   VoiceConnection,
   VoiceConnectionStatus,
 } from "@discordjs/voice";
+import { spawn } from "child_process";
 import ytdl from "@distube/ytdl-core";
 import ytSearch from "yt-search";
 import play from "play-dl";
@@ -25,16 +27,19 @@ import {
 } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 
-// Ensure prism-media / @discordjs/voice resolves the bundled static ffmpeg binary
+let ffmpegPath = "ffmpeg";
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const ffmpegStaticPath: string | null = require("ffmpeg-static");
-  if (ffmpegStaticPath && !process.env.FFMPEG_PATH) {
+  if (ffmpegStaticPath) {
+    ffmpegPath = ffmpegStaticPath;
     process.env.FFMPEG_PATH = ffmpegStaticPath;
   }
 } catch {
   // Fallback to system ffmpeg if available
 }
+
+logger.info({ report: generateDependencyReport() }, "Discord Voice Dependency Report");
 
 const PIPED_INSTANCES = [
   "https://pipedapi.kavin.rocks",
@@ -366,15 +371,60 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
   return [];
 }
 
+function spawnFfmpegRawFromUrl(url: string) {
+  const proc = spawn(
+    ffmpegPath,
+    [
+      "-reconnect", "1",
+      "-reconnect_streamed", "1",
+      "-reconnect_delay_max", "5",
+      "-i", url,
+      "-analyzeduration", "0",
+      "-loglevel", "error",
+      "-f", "s16le",
+      "-ar", "48000",
+      "-ac", "2",
+      "pipe:1",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] }
+  );
+  proc.stderr.on("data", (d) => {
+    logger.warn({ err: d.toString().trim() }, "ffmpeg stderr");
+  });
+  return createAudioResource(proc.stdout, { inputType: StreamType.Raw });
+}
+
+function spawnFfmpegRawFromStream(inputStream: Readable) {
+  const proc = spawn(
+    ffmpegPath,
+    [
+      "-i", "pipe:0",
+      "-analyzeduration", "0",
+      "-loglevel", "error",
+      "-f", "s16le",
+      "-ar", "48000",
+      "-ac", "2",
+      "pipe:1",
+    ],
+    { stdio: ["pipe", "pipe", "pipe"] }
+  );
+  inputStream.pipe(proc.stdin);
+  proc.stdin.on("error", () => {});
+  proc.stderr.on("data", (d) => {
+    logger.warn({ err: d.toString().trim() }, "ffmpeg stderr");
+  });
+  return createAudioResource(proc.stdout, { inputType: StreamType.Raw });
+}
+
 async function createTrackResource(track: MusicTrack) {
   if (track.source === "direct") {
-    return createAudioResource(track.url, { inputType: StreamType.Arbitrary });
+    return spawnFfmpegRawFromUrl(track.url);
   }
 
   if (track.source === "soundcloud" || /soundcloud\.com/i.test(track.url)) {
     await ensureSoundCloudReady();
     const scStream = await play.stream(track.url);
-    return createAudioResource(scStream.stream, { inputType: scStream.type });
+    return spawnFfmpegRawFromStream(scStream.stream);
   }
 
   const videoId = extractYouTubeVideoId(track.url);
@@ -388,12 +438,8 @@ async function createTrackResource(track: MusicTrack) {
         audioStreams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
         const bestUrl = audioStreams[0]?.url;
         if (bestUrl) {
-          const res = await fetch(bestUrl).catch(() => null);
-          if (res?.ok && res.body) {
-            return createAudioResource(Readable.fromWeb(res.body as any), {
-              inputType: StreamType.Arbitrary,
-            });
-          }
+          logger.info({ source: "piped", base, videoId }, "Streaming track via Piped");
+          return spawnFfmpegRawFromUrl(bestUrl);
         }
       }
     }
@@ -408,18 +454,14 @@ async function createTrackResource(track: MusicTrack) {
         formats.sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
         const bestUrl = formats[0]?.url;
         if (bestUrl) {
-          const res = await fetch(bestUrl).catch(() => null);
-          if (res?.ok && res.body) {
-            return createAudioResource(Readable.fromWeb(res.body as any), {
-              inputType: StreamType.Arbitrary,
-            });
-          }
+          logger.info({ source: "invidious", base, videoId }, "Streaming track via Invidious");
+          return spawnFfmpegRawFromUrl(bestUrl);
         }
       }
     }
   }
 
-  // 3. Fallback to ytdl-core
+  // 3. Fallback to ytdl-core piped into ffmpeg-static
   const stream = ytdl(track.url, {
     filter: "audioonly",
     quality: "highestaudio",
@@ -430,7 +472,7 @@ async function createTrackResource(track: MusicTrack) {
     logger.error({ err, url: track.url }, "ytdl stream error");
   });
 
-  return createAudioResource(stream, { inputType: StreamType.Arbitrary });
+  return spawnFfmpegRawFromStream(stream);
 }
 
 function clearIdleTimer(state: GuildMusicState) {
