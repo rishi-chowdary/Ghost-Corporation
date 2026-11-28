@@ -514,6 +514,24 @@ function spawnFfmpegRawFromStream(inputStream: Readable, label = "stream") {
 }
 
 async function createTrackResource(track: MusicTrack) {
+  if (track.url.startsWith("jiosaavn:")) {
+    const songId = track.url.slice("jiosaavn:".length);
+    const detailRes = await fetch(
+      `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&pids=${encodeURIComponent(songId)}`,
+      { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) }
+    );
+    if (detailRes.ok) {
+      const detailData: any = await detailRes.json();
+      const song = detailData?.[songId] || detailData?.songs?.[0];
+      if (song?.encrypted_media_url) {
+        const streamUrl = decryptJioSaavnUrl(song.encrypted_media_url, song["320kbps"] === "true");
+        if (streamUrl) {
+          return await spawnFfmpegRawFromUrl(streamUrl, "jiosaavn-id");
+        }
+      }
+    }
+  }
+
   if (track.source === "direct") {
     return await spawnFfmpegRawFromUrl(track.url, "direct");
   }

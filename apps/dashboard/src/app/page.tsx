@@ -39,7 +39,7 @@ const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye">("shield");
+  const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "music" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye">("shield");
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
   const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string | null }[]>([]);
   const [isLoadingGuilds, setIsLoadingGuilds] = useState(false);
@@ -110,6 +110,18 @@ export default function Home() {
   const [ticketError, setTicketError] = useState("");
   const [ticketSuccess, setTicketSuccess] = useState("");
   const [isTicketSubmit, setIsTicketSubmit] = useState(false);
+
+  // Music & Playlists States
+  const [musicPlaylists, setMusicPlaylists] = useState<any[]>([]);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [newPlaylistDesc, setNewPlaylistDesc] = useState("");
+  const [selectedPlaylistName, setSelectedPlaylistName] = useState<string | null>(null);
+  const [newTrackQuery, setNewTrackQuery] = useState("");
+  const [musicDeployChannelId, setMusicDeployChannelId] = useState("");
+  const [musicDeployTitle, setMusicDeployTitle] = useState("🎵 Server Music & Playlists");
+  const [musicError, setMusicError] = useState("");
+  const [musicSuccess, setMusicSuccess] = useState("");
+  const [isMusicLoading, setIsMusicLoading] = useState(false);
 
   // Welcome Config States
   const [welcomeEnabled, setWelcomeEnabled] = useState(false);
@@ -250,6 +262,7 @@ export default function Home() {
       fetchFeeds();
       fetchVerification();
       fetchTickets();
+      fetchMusicPlaylists();
       fetchWelcome();
       fetchGoodbye();
       fetchGuildInfo();
@@ -593,6 +606,48 @@ export default function Home() {
       }
     } catch (err) {
       console.error("Failed to fetch tickets config:", err);
+    }
+  };
+
+  const fetchMusicPlaylists = async () => {
+    try {
+      const res = await fetch(`/api/music?guildId=${selectedGuildId}`);
+      const data = await res.json();
+      if (res.ok && data.playlists) {
+        setMusicPlaylists(data.playlists);
+        if (data.playlists.length > 0 && !selectedPlaylistName) {
+          setSelectedPlaylistName(data.playlists[0].name);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch music playlists:", err);
+    }
+  };
+
+  const handleMusicAction = async (payload: Record<string, any>) => {
+    setIsMusicLoading(true);
+    setMusicError("");
+    setMusicSuccess("");
+    try {
+      const res = await fetch("/api/music", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guildId: selectedGuildId, ...payload }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.playlists) setMusicPlaylists(data.playlists);
+        setMusicSuccess(data.message || "Updated successfully!");
+        return true;
+      } else {
+        setMusicError(data.error || "Failed to update music configuration.");
+        return false;
+      }
+    } catch {
+      setMusicError("Network error occurred.");
+      return false;
+    } finally {
+      setIsMusicLoading(false);
     }
   };
 
@@ -1398,6 +1453,7 @@ export default function Home() {
                 { id: "shield", label: "Ghost Shield", icon: Shield, badge: "DEFENSE", color: "from-red-600 to-rose-600 shadow-red-600/30" },
                 { id: "mod", label: "Moderation", icon: Hammer, badge: "AUTO", color: "from-amber-600 to-orange-600 shadow-amber-600/30" },
                 { id: "tickets", label: "Tickets", icon: Ticket, badge: "V2", color: "from-emerald-600 to-teal-600 shadow-emerald-600/30" },
+                { id: "music", label: "Music", icon: Music, badge: "AUDIO", color: "from-violet-600 to-indigo-600 shadow-violet-600/30" },
                 { id: "youtube", label: "YouTube Sync", icon: YoutubeIcon, badge: "LIVE", color: "from-red-600 to-red-700 shadow-red-600/30" },
                 { id: "verification", label: "Verification Gate", icon: UserCheck, badge: "CAPTCHA", color: "from-blue-600 to-indigo-600 shadow-blue-600/30" },
                 { id: "welcome", label: "Welcome", icon: Sparkles, badge: "EMBED", color: "from-purple-600 to-pink-600 shadow-purple-600/30" },
@@ -2517,6 +2573,271 @@ export default function Home() {
                           </div>
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB CONTENT: MUSIC & PLAYLISTS */}
+            {activeTab === "music" && (
+              <div className="space-y-6">
+                {musicError && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
+                    ⚠️ {musicError}
+                  </div>
+                )}
+                {musicSuccess && (
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+                    ✓ {musicSuccess}
+                  </div>
+                )}
+
+                <div className="grid gap-6 lg:grid-cols-12">
+                  {/* Left: Create Playlist & Deploy Panel */}
+                  <div className="lg:col-span-5 space-y-6">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const ok = await handleMusicAction({
+                          action: "create_playlist",
+                          name: newPlaylistName,
+                          description: newPlaylistDesc,
+                        });
+                        if (ok) {
+                          setSelectedPlaylistName(newPlaylistName.trim());
+                          setNewPlaylistName("");
+                          setNewPlaylistDesc("");
+                        }
+                      }}
+                      className="p-5 rounded-2xl border border-white/10 bg-black/40 space-y-4"
+                    >
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Music className="h-4 w-4 text-violet-400" />
+                        <span>Create Server Playlist (Admin)</span>
+                      </h3>
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Playlist Name (e.g. Chill Vibes)"
+                          value={newPlaylistName}
+                          onChange={(e) => setNewPlaylistName(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-violet-500/50"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Description (optional)"
+                          value={newPlaylistDesc}
+                          onChange={(e) => setNewPlaylistDesc(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-violet-500/50"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={isMusicLoading}
+                        className="w-full py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2"
+                      >
+                        <Plus className="h-4 w-4" /> Create Playlist
+                      </button>
+                    </form>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await handleMusicAction({
+                          action: "deploy_panel",
+                          channelId: musicDeployChannelId,
+                          title: musicDeployTitle,
+                        });
+                      }}
+                      className="p-5 rounded-2xl border border-white/10 bg-black/40 space-y-4"
+                    >
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Volume2 className="h-4 w-4 text-emerald-400" />
+                        <span>Deploy Music Guide to Discord</span>
+                      </h3>
+                      <p className="text-xs text-zinc-400">
+                        Post an embed in any channel listing your server playlists and music commands so everyone can listen.
+                      </p>
+                      <div className="space-y-2">
+                        <select
+                          value={musicDeployChannelId}
+                          onChange={(e) => setMusicDeployChannelId(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                        >
+                          <option value="">Select a channel...</option>
+                          {guildChannels.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              #{c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={musicDeployTitle}
+                          onChange={(e) => setMusicDeployTitle(e.target.value)}
+                          placeholder="Panel Title"
+                          className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={isMusicLoading || !musicDeployChannelId}
+                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-all"
+                      >
+                        Deploy Music Panel
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Right: Manage Playlists & Songs */}
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="p-5 rounded-2xl border border-white/10 bg-black/40 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-white">
+                          Server Playlists ({musicPlaylists.length})
+                        </h3>
+                        <span className="text-[11px] text-zinc-400">
+                          Anyone in Discord can play with <code className="text-violet-400">/playlist play &lt;name&gt;</code>
+                        </span>
+                      </div>
+
+                      {musicPlaylists.length === 0 ? (
+                        <div className="p-8 text-center border border-dashed border-white/10 rounded-xl">
+                          <Music className="h-8 w-8 text-zinc-600 mx-auto mb-2" />
+                          <p className="text-sm text-zinc-400">No playlists yet. Create your first playlist on the left!</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            {musicPlaylists.map((pl) => {
+                              const active = selectedPlaylistName === pl.name;
+                              return (
+                                <button
+                                  key={pl.name}
+                                  type="button"
+                                  onClick={() => setSelectedPlaylistName(pl.name)}
+                                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                    active
+                                      ? "bg-violet-600/25 border-violet-500/50 text-white"
+                                      : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
+                                  }`}
+                                >
+                                  💿 {pl.name} ({pl.tracks?.length || 0})
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {(() => {
+                            const activePl =
+                              musicPlaylists.find((p) => p.name === selectedPlaylistName) || musicPlaylists[0];
+                            if (!activePl) return null;
+                            return (
+                              <div className="space-y-4 pt-3 border-t border-white/10">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div>
+                                    <h4 className="text-base font-bold text-white">{activePl.name}</h4>
+                                    {activePl.description && (
+                                      <p className="text-xs text-zinc-400">{activePl.description}</p>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (confirm(`Delete playlist "${activePl.name}"?`)) {
+                                        handleMusicAction({ action: "delete_playlist", playlistName: activePl.name });
+                                      }
+                                    }}
+                                    className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg text-xs font-semibold flex items-center gap-1"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                                  </button>
+                                </div>
+
+                                <form
+                                  onSubmit={async (e) => {
+                                    e.preventDefault();
+                                    const ok = await handleMusicAction({
+                                      action: "add_track",
+                                      playlistName: activePl.name,
+                                      query: newTrackQuery,
+                                    });
+                                    if (ok) setNewTrackQuery("");
+                                  }}
+                                  className="flex flex-col sm:flex-row gap-2"
+                                >
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="Search song name or paste YouTube/audio link..."
+                                    value={newTrackQuery}
+                                    onChange={(e) => setNewTrackQuery(e.target.value)}
+                                    className="flex-1 bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-violet-500/50"
+                                  />
+                                  <button
+                                    type="submit"
+                                    disabled={isMusicLoading}
+                                    className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg shrink-0"
+                                  >
+                                    {isMusicLoading ? "Adding..." : "+ Add Song"}
+                                  </button>
+                                </form>
+
+                                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                  {!activePl.tracks || activePl.tracks.length === 0 ? (
+                                    <p className="text-xs text-zinc-500 italic py-4 text-center">
+                                      No songs in this playlist yet.
+                                    </p>
+                                  ) : (
+                                    activePl.tracks.map((track: any, idx: number) => (
+                                      <div
+                                        key={`${track.url}-${idx}`}
+                                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5"
+                                      >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                          <span className="text-xs font-mono text-zinc-500 w-5 text-center shrink-0">
+                                            {idx + 1}
+                                          </span>
+                                          {track.thumbnail && (
+                                            <img
+                                              src={track.thumbnail}
+                                              alt={track.title}
+                                              className="h-9 w-9 rounded-lg object-cover shrink-0"
+                                            />
+                                          )}
+                                          <div className="min-w-0">
+                                            <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                                              {track.title}
+                                            </p>
+                                            <p className="text-[10px] text-zinc-500">
+                                              {track.duration || "Audio"}
+                                            </p>
+                                          </div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleMusicAction({
+                                              action: "remove_track",
+                                              playlistName: activePl.name,
+                                              trackIndex: idx,
+                                            })
+                                          }
+                                          className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg shrink-0"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
