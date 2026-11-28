@@ -546,6 +546,11 @@ export async function enqueueTracks(
       guildId: guild.id,
       adapterCreator: guild.voiceAdapterCreator as any,
       selfDeaf: true,
+      debug: true,
+    });
+
+    connection.on("debug", (msg) => {
+      logger.info({ guildId: guild.id, msg }, "VoiceConnection debug");
     });
 
     connection.on("stateChange", (oldState, newState) => {
