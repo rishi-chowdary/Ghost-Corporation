@@ -602,6 +602,13 @@ export async function enqueueTracks(
       isPaused: false,
     };
 
+    player.on("stateChange", (oldState, newState) => {
+      logger.info(
+        { guildId: guild.id, from: oldState.status, to: newState.status },
+        "AudioPlayer state transition"
+      );
+    });
+
     player.on(AudioPlayerStatus.Idle, () => {
       playNextTrack(guild.id).catch((err) => {
         logger.error({ err, guildId: guild.id }, "Error advancing to next track");
