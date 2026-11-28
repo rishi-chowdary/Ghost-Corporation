@@ -271,15 +271,15 @@ async function handleTicketButton(interaction: any): Promise<void> {
 
     // Collect all ticket channels in this category that the user has permission to view (added 1 by 1)
     const allGuildChannels = await guild.channels.fetch();
-    const visibleTicketChannels = Array.from(allGuildChannels.values())
+    const visibleTicketChannels = (Array.from(allGuildChannels.values()) as any[])
       .filter(
-        (ch): ch is any =>
+        (ch: any) =>
           !!ch &&
           ch.type === ChannelType.GuildText &&
           ch.parentId === targetCategory.id &&
           !!ch.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)
       )
-      .sort((a, b) => (a.createdTimestamp ?? 0) - (b.createdTimestamp ?? 0))
+      .sort((a: any, b: any) => (a.createdTimestamp ?? 0) - (b.createdTimestamp ?? 0))
       .slice(-25);
 
     const replyComponents: any[] = [];
