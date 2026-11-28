@@ -41,7 +41,8 @@ const YoutubeIcon = (props: React.SVGProps<SVGSVGElement>) => (
 export default function Home() {
   const [activeTab, setActiveTab] = useState<"shield" | "mod" | "tickets" | "youtube" | "verification" | "whitelists" | "welcome" | "goodbye">("shield");
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
-  const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string }[]>([]);
+  const [guildsList, setGuildsList] = useState<{ id: string; name: string; icon: string | null }[]>([]);
+  const [isLoadingGuilds, setIsLoadingGuilds] = useState(false);
   const [clientId, setClientId] = useState<string | null>(null);
 
   // Guild Channels & Roles lists fetched from Discord API
@@ -220,6 +221,7 @@ export default function Home() {
 
 
   const fetchGuildsList = async () => {
+    setIsLoadingGuilds(true);
     try {
       const res = await fetch("/api/discord/guilds");
       if (res.status === 401) {
@@ -232,12 +234,11 @@ export default function Home() {
       }
       if (data.guilds) {
         setGuildsList(data.guilds);
-        if (data.guilds.length > 0 && !selectedGuildId) {
-          setSelectedGuildId(data.guilds[0].id);
-        }
       }
     } catch (err) {
       console.error("Failed to fetch guilds list:", err);
+    } finally {
+      setIsLoadingGuilds(false);
     }
   };
 
@@ -511,6 +512,7 @@ export default function Home() {
       await fetch("/api/auth/logout", { method: "POST" });
       setIsAuthenticated(false);
       setAuthUsername("");
+      setSelectedGuildId(null);
       await checkAdminExists();
     } catch (err) {
       alert("Failed to terminate session safely.");
@@ -1006,6 +1008,20 @@ export default function Home() {
 
   const selectedGuild = guildsList.find((g) => g.id === selectedGuildId);
 
+  const getGuildIconUrl = (guild: { id: string; icon: string | null }) => {
+    if (!guild.icon) return null;
+    const ext = guild.icon.startsWith("a_") ? "gif" : "png";
+    return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=128`;
+  };
+
+  const getGuildInitials = (name: string) =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || "")
+      .join("") || "S";
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050508]">
       {/* Grid overlay background */}
@@ -1132,7 +1148,7 @@ export default function Home() {
 
               {/* Desktop Server Selector & Invite */}
               <div className="hidden md:flex items-center gap-3">
-                {guildsList.length > 0 && (
+                {selectedGuildId && guildsList.length > 0 && (
                   <div className="relative flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-1.5 hover:border-white/20 transition-colors">
                     <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Server</span>
                     <select
@@ -1176,9 +1192,9 @@ export default function Home() {
             </div>
 
             {/* Mobile/Tablet Server Selector Bar */}
-            {(guildsList.length > 0 || clientId) && (
+            {((selectedGuildId && guildsList.length > 0) || clientId) && (
               <div className="md:hidden border-t border-white/[0.05] px-4 py-2.5 flex items-center justify-between gap-2 bg-black/30">
-                {guildsList.length > 0 && (
+                {selectedGuildId && guildsList.length > 0 ? (
                   <div className="flex-1 min-w-0 flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5">
                     <span className="text-[10px] font-bold text-zinc-500 uppercase shrink-0">Server</span>
                     <select
@@ -1191,6 +1207,8 @@ export default function Home() {
                       ))}
                     </select>
                   </div>
+                ) : (
+                  <span className="text-xs font-semibold text-zinc-400">Select a server below</span>
                 )}
                 {clientId && (
                   <a
@@ -1210,20 +1228,124 @@ export default function Home() {
       {/* Main Container */}
       <main className="relative z-10 mx-auto max-w-7xl px-3 sm:px-6 py-5 sm:py-8">
 
-        {/* Compact Server Status & Overview Strip */}
+        {!selectedGuildId ? (
+          /* Server Selection Screen */
+          <section className="py-6 sm:py-12 space-y-8">
+            <div className="text-center max-w-2xl mx-auto space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-red-400">
+                <Shield className="h-3.5 w-3.5" />
+                <span>Select Workspace</span>
+              </div>
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                Choose a Discord Server
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400">
+                Select any server below to open its protection, moderation, ticket, and automation panel.
+              </p>
+            </div>
+
+            {isLoadingGuilds ? (
+              <div className="flex flex-col items-center justify-center py-16 gap-3">
+                <RefreshCw className="h-7 w-7 text-red-500 animate-spin" />
+                <p className="text-xs text-zinc-400 uppercase tracking-widest">Loading your servers...</p>
+              </div>
+            ) : guildsList.length === 0 ? (
+              <div className="glass-card max-w-lg mx-auto rounded-2xl p-8 text-center space-y-4">
+                <div className="mx-auto h-14 w-14 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                  <Bot className="h-7 w-7 text-red-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white">No Servers Found</h3>
+                <p className="text-xs sm:text-sm text-zinc-400">
+                  Invite the Ghost Corporation bot to your Discord server first, then refresh this page.
+                </p>
+                {clientId && (
+                  <a
+                    href={`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=bot+applications.commands`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider transition-colors"
+                  >
+                    <Plus className="h-4 w-4" /> Add Bot to Server
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                {guildsList.map((guild) => {
+                  const iconUrl = getGuildIconUrl(guild);
+                  return (
+                    <button
+                      key={guild.id}
+                      type="button"
+                      onClick={() => setSelectedGuildId(guild.id)}
+                      className="group glass-card-interactive rounded-2xl p-4 sm:p-5 text-left flex items-center gap-4 cursor-pointer w-full"
+                    >
+                      {iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt={guild.name}
+                          className="h-14 w-14 rounded-2xl object-cover border border-white/10 group-hover:border-red-500/40 shrink-0 shadow-lg transition-colors"
+                        />
+                      ) : (
+                        <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-white/10 group-hover:border-red-500/40 flex items-center justify-center text-base font-black text-white shrink-0 shadow-lg transition-colors">
+                          {getGuildInitials(guild.name)}
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-sm sm:text-base font-bold text-white truncate group-hover:text-red-400 transition-colors">
+                          {guild.name}
+                        </h3>
+                        <p className="text-[11px] font-mono text-zinc-500 truncate mt-0.5">
+                          ID: {guild.id}
+                        </p>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 mt-1.5">
+                          Open Panel
+                          <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : (
+        /* Compact Server Status & Overview Strip */
         <section id="dashboard" className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold text-zinc-400 mb-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                <span>{selectedGuild ? selectedGuild.name : "Select a Server"}</span>
+            <div className="flex items-start gap-3.5 min-w-0">
+              {selectedGuild && getGuildIconUrl(selectedGuild) ? (
+                <img
+                  src={getGuildIconUrl(selectedGuild)!}
+                  alt={selectedGuild.name}
+                  className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover border border-white/10 shrink-0 shadow-lg"
+                />
+              ) : selectedGuild ? (
+                <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-white/10 flex items-center justify-center text-sm sm:text-base font-black text-white shrink-0">
+                  {getGuildInitials(selectedGuild.name)}
+                </div>
+              ) : null}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGuildId(null)}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300 transition-colors cursor-pointer"
+                  >
+                    ← All Servers
+                  </button>
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span className="truncate max-w-[180px] sm:max-w-none">{selectedGuild ? selectedGuild.name : "Connected"}</span>
+                  </div>
+                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white truncate">
+                  Server Control Center
+                </h1>
+                <p className="mt-0.5 text-xs sm:text-sm text-zinc-400">
+                  Configure protection, moderation, tickets, and server automation in real time.
+                </p>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                Server Control Center
-              </h1>
-              <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-                Configure protection, moderation, tickets, and server automation in real time.
-              </p>
             </div>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
@@ -3409,6 +3531,7 @@ export default function Home() {
             )}
           </div>
         </section>
+        )}
 
       </main>
 
