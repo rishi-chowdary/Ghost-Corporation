@@ -82,6 +82,7 @@ export default function Home() {
   
   const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
   const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
+  const [ticketTranscriptChannelId, setTicketTranscriptChannelId] = useState("");
   const [ticketManagerRoleId, setTicketManagerRoleId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Select a product or category below to open a private support ticket.");
@@ -714,6 +715,7 @@ export default function Home() {
           panelId,
           panelChannelId: ticketPanelChannelId,
           ticketTargetChannelId: ticketTargetChannelId,
+          transcriptChannelId: ticketTranscriptChannelId,
           managerRoleId: ticketManagerRoleId,
           title: ticketTitle,
           description: ticketDescription,
@@ -777,6 +779,7 @@ export default function Home() {
     setEditingPanelId(panel.panelId);
     setTicketPanelChannelId(panel.panelChannelId || "");
     setTicketTargetChannelId(panel.ticketTargetChannelId || "");
+    setTicketTranscriptChannelId(panel.transcriptChannelId || "");
     setTicketManagerRoleId(panel.managerRoleId || "");
     setTicketTitle(panel.title || "Support Tickets");
     setTicketDescription(panel.description || "Select a product or category below to open a private support ticket.");
@@ -1621,6 +1624,7 @@ export default function Home() {
                               // Reset form fields for new panel
                               setTicketPanelChannelId("");
                               setTicketTargetChannelId("");
+                              setTicketTranscriptChannelId("");
                               setTicketManagerRoleId("");
                               setTicketTitle("Support Tickets");
                               setTicketDescription("Select a product or category below to open a private support ticket.");
@@ -1730,6 +1734,23 @@ export default function Home() {
                             ))}
                           </select>
                           <p className="text-[10px] text-zinc-500">The Discord category where private ticket channels will be created (visible only to the ticket creator and staff).</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Ticket Transcript Channel (Permanent Archive)</label>
+                          <select
+                            value={ticketTranscriptChannelId}
+                            onChange={(e) => setTicketTranscriptChannelId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          >
+                            <option value="">None (Do not save transcripts)</option>
+                            {guildChannels.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                #{c.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[10px] text-zinc-500">Closed ticket transcripts are saved forever here. Only the Ticket Manager Role and Admins can view this channel.</p>
                         </div>
 
                         <div className="space-y-1.5">

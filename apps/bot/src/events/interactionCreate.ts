@@ -9,6 +9,7 @@ import {
   PermissionFlagsBits,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
+  AttachmentBuilder,
 } from "discord.js";
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
@@ -396,6 +397,7 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
     
     let isWhitelisted = false;
     let isManager = false;
+    let panelConfig: any = undefined;
     if (interaction.guildId) {
       const dbGuild = await Guild.findOne({ guildId: interaction.guildId }).lean();
       const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
@@ -404,15 +406,14 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
       const parts = interaction.customId.split("_");
       const panelId = parts.length >= 3 ? parts[2] : undefined;
       
-      let config = undefined;
       if (panelId && panelId !== "default") {
-        config = (dbGuild as any)?.ticketPanels?.find((p: any) => p.panelId === panelId);
+        panelConfig = (dbGuild as any)?.ticketPanels?.find((p: any) => p.panelId === panelId);
       }
-      if (!config) {
-        config = (dbGuild as any)?.ticketConfig;
+      if (!panelConfig) {
+        panelConfig = (dbGuild as any)?.ticketConfig;
       }
 
-      const managerRoleId = config?.managerRoleId;
+      const managerRoleId = panelConfig?.managerRoleId;
       if (managerRoleId) {
         const member = interaction.member as GuildMember;
         isManager = member?.roles?.cache?.has(managerRoleId);
@@ -425,6 +426,103 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
     }
 
     await interaction.reply({ content: `🔒 Ticket is being closed by <@${interaction.user.id}>...` });
+
+    // Save permanent transcript to the allocated transcript channel (visible only to allocated manager role + admins)
+    if (panelConfig?.transcriptChannelId && interaction.guild) {
+      try {
+        const transcriptChannel = await interaction.guild.channels.fetch(panelConfig.transcriptChannelId).catch(() => null);
+        if (transcriptChannel && transcriptChannel.type === ChannelType.GuildText) {
+          // Enforce strict visibility: deny @everyone, allow only allocated manager role + bot (admins bypass automatically)
+          await transcriptChannel.permissionOverwrites.edit(interaction.guild.id, {
+            ViewChannel: false,
+          }).catch(() => {});
+
+          await transcriptChannel.permissionOverwrites.edit(interaction.client.user.id, {
+            ViewChannel: true,
+            SendMessages: true,
+            EmbedLinks: true,
+            AttachFiles: true,
+            ReadMessageHistory: true,
+          }).catch(() => {});
+
+          if (panelConfig.managerRoleId) {
+            await transcriptChannel.permissionOverwrites.edit(panelConfig.managerRoleId, {
+              ViewChannel: true,
+              ReadMessageHistory: true,
+            }).catch(() => {});
+          }
+
+          // Fetch all messages from the ticket channel (up to 2000 messages)
+          const collectedMessages: any[] = [];
+          let lastId: string | undefined;
+          for (let page = 0; page < 20; page++) {
+            const batch: any = await interaction.channel.messages.fetch({
+              limit: 100,
+              ...(lastId ? { before: lastId } : {}),
+            });
+            if (!batch || batch.size === 0) break;
+            collectedMessages.push(...Array.from(batch.values()));
+            lastId = batch.last()?.id;
+            if (batch.size < 100) break;
+          }
+
+          const chronological = collectedMessages.reverse();
+          const lines: string[] = [
+            `============================================================`,
+            `GHOST CORP - PERMANENT TICKET TRANSCRIPT`,
+            `Channel: #${interaction.channel.name} (${interaction.channel.id})`,
+            `Topic: ${interaction.channel.topic || "N/A"}`,
+            `Closed By: ${interaction.user.tag} (${interaction.user.id})`,
+            `Closed At: ${new Date().toISOString()}`,
+            `Total Messages: ${chronological.length}`,
+            `============================================================`,
+            ``,
+          ];
+
+          for (const msg of chronological) {
+            const timestamp = msg.createdAt ? new Date(msg.createdAt).toISOString() : "";
+            const author = msg.author ? `${msg.author.tag} (${msg.author.id})` : "Unknown";
+            const content = msg.content || "";
+            lines.push(`[${timestamp}] ${author}: ${content}`);
+            if (msg.embeds && msg.embeds.length > 0) {
+              for (const emb of msg.embeds) {
+                if (emb.title || emb.description) {
+                  lines.push(`  [Embed] ${emb.title || ""} - ${(emb.description || "").replace(/\n/g, " ")}`);
+                }
+              }
+            }
+            if (msg.attachments && msg.attachments.size > 0) {
+              for (const att of msg.attachments.values()) {
+                lines.push(`  [Attachment] ${att.url}`);
+              }
+            }
+          }
+
+          const transcriptBuffer = Buffer.from(lines.join("\n"), "utf-8");
+          const attachment = new AttachmentBuilder(transcriptBuffer, {
+            name: `transcript-${interaction.channel.name}.txt`.slice(0, 90),
+          });
+
+          const transcriptEmbed = new EmbedBuilder()
+            .setTitle("📜 Ticket Transcript Archived")
+            .setColor(0x10b981)
+            .addFields(
+              { name: "Ticket Channel", value: `#${interaction.channel.name}`, inline: true },
+              { name: "Ticket Owner", value: creatorId ? `<@${creatorId}>` : "Unknown", inline: true },
+              { name: "Closed By", value: `<@${interaction.user.id}>`, inline: true },
+              { name: "Messages Saved", value: `${chronological.length}`, inline: true }
+            )
+            .setTimestamp();
+
+          await transcriptChannel.send({
+            embeds: [transcriptEmbed],
+            files: [attachment],
+          });
+        }
+      } catch (transcriptErr) {
+        logger.error({ transcriptErr }, "Failed to save ticket transcript");
+      }
+    }
 
     if (isThread) {
       // Lock and archive legacy thread
