@@ -425,14 +425,85 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
       return;
     }
 
-    await interaction.reply({ content: `🔒 Ticket is being closed by <@${interaction.user.id}>...` });
+    await interaction.reply({
+      content: isThread
+        ? `🔒 Ticket is being closed by <@${interaction.user.id}>...`
+        : `🔒 Ticket is being closed by <@${interaction.user.id}>. Saving transcript and deleting this channel in a few seconds...`,
+    });
 
-    // Save permanent transcript to the allocated transcript channel (visible only to allocated manager role + admins)
-    if (panelConfig?.transcriptChannelId && interaction.guild) {
+    // Build the ticket transcript before closing/deleting the channel
+    let transcriptBuffer: Buffer | null = null;
+    let transcriptFileName = `transcript-${interaction.channel.name}.txt`.slice(0, 90);
+    let transcriptEmbed: EmbedBuilder | null = null;
+
+    try {
+      const collectedMessages: any[] = [];
+      let lastId: string | undefined;
+      for (let page = 0; page < 20; page++) {
+        const batch: any = await interaction.channel.messages.fetch({
+          limit: 100,
+          ...(lastId ? { before: lastId } : {}),
+        });
+        if (!batch || batch.size === 0) break;
+        collectedMessages.push(...Array.from(batch.values()));
+        lastId = batch.last()?.id;
+        if (batch.size < 100) break;
+      }
+
+      const chronological = collectedMessages.reverse();
+      const lines: string[] = [
+        `============================================================`,
+        `GHOST CORP - TICKET TRANSCRIPT`,
+        `Server: ${interaction.guild?.name || "Unknown"} (${interaction.guildId || ""})`,
+        `Channel: #${interaction.channel.name} (${interaction.channel.id})`,
+        `Topic: ${interaction.channel.topic || "N/A"}`,
+        `Closed By: ${interaction.user.tag} (${interaction.user.id})`,
+        `Closed At: ${new Date().toISOString()}`,
+        `Total Messages: ${chronological.length}`,
+        `============================================================`,
+        ``,
+      ];
+
+      for (const msg of chronological) {
+        const timestamp = msg.createdAt ? new Date(msg.createdAt).toISOString() : "";
+        const author = msg.author ? `${msg.author.tag} (${msg.author.id})` : "Unknown";
+        const content = msg.content || "";
+        lines.push(`[${timestamp}] ${author}: ${content}`);
+        if (msg.embeds && msg.embeds.length > 0) {
+          for (const emb of msg.embeds) {
+            if (emb.title || emb.description) {
+              lines.push(`  [Embed] ${emb.title || ""} - ${(emb.description || "").replace(/\n/g, " ")}`);
+            }
+          }
+        }
+        if (msg.attachments && msg.attachments.size > 0) {
+          for (const att of msg.attachments.values()) {
+            lines.push(`  [Attachment] ${att.url}`);
+          }
+        }
+      }
+
+      transcriptBuffer = Buffer.from(lines.join("\n"), "utf-8");
+      transcriptEmbed = new EmbedBuilder()
+        .setTitle("📜 Ticket Transcript")
+        .setColor(0x10b981)
+        .addFields(
+          { name: "Server", value: interaction.guild?.name || "Server", inline: true },
+          { name: "Ticket Channel", value: `#${interaction.channel.name}`, inline: true },
+          { name: "Ticket Owner", value: creatorId ? `<@${creatorId}>` : "Unknown", inline: true },
+          { name: "Closed By", value: `<@${interaction.user.id}>`, inline: true },
+          { name: "Messages Saved", value: `${chronological.length}`, inline: true }
+        )
+        .setTimestamp();
+    } catch (buildErr) {
+      logger.error({ buildErr }, "Failed to build ticket transcript");
+    }
+
+    // 1. Save permanent transcript to the allocated transcript channel (visible only to allocated manager role + admins)
+    if (transcriptBuffer && transcriptEmbed && panelConfig?.transcriptChannelId && interaction.guild) {
       try {
         const transcriptChannel = await interaction.guild.channels.fetch(panelConfig.transcriptChannelId).catch(() => null);
         if (transcriptChannel && transcriptChannel.type === ChannelType.GuildText) {
-          // Enforce strict visibility: deny @everyone, allow only allocated manager role + bot (admins bypass automatically)
           await transcriptChannel.permissionOverwrites.edit(interaction.guild.id, {
             ViewChannel: false,
           }).catch(() => {});
@@ -452,75 +523,39 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
             }).catch(() => {});
           }
 
-          // Fetch all messages from the ticket channel (up to 2000 messages)
-          const collectedMessages: any[] = [];
-          let lastId: string | undefined;
-          for (let page = 0; page < 20; page++) {
-            const batch: any = await interaction.channel.messages.fetch({
-              limit: 100,
-              ...(lastId ? { before: lastId } : {}),
-            });
-            if (!batch || batch.size === 0) break;
-            collectedMessages.push(...Array.from(batch.values()));
-            lastId = batch.last()?.id;
-            if (batch.size < 100) break;
-          }
-
-          const chronological = collectedMessages.reverse();
-          const lines: string[] = [
-            `============================================================`,
-            `GHOST CORP - PERMANENT TICKET TRANSCRIPT`,
-            `Channel: #${interaction.channel.name} (${interaction.channel.id})`,
-            `Topic: ${interaction.channel.topic || "N/A"}`,
-            `Closed By: ${interaction.user.tag} (${interaction.user.id})`,
-            `Closed At: ${new Date().toISOString()}`,
-            `Total Messages: ${chronological.length}`,
-            `============================================================`,
-            ``,
-          ];
-
-          for (const msg of chronological) {
-            const timestamp = msg.createdAt ? new Date(msg.createdAt).toISOString() : "";
-            const author = msg.author ? `${msg.author.tag} (${msg.author.id})` : "Unknown";
-            const content = msg.content || "";
-            lines.push(`[${timestamp}] ${author}: ${content}`);
-            if (msg.embeds && msg.embeds.length > 0) {
-              for (const emb of msg.embeds) {
-                if (emb.title || emb.description) {
-                  lines.push(`  [Embed] ${emb.title || ""} - ${(emb.description || "").replace(/\n/g, " ")}`);
-                }
-              }
-            }
-            if (msg.attachments && msg.attachments.size > 0) {
-              for (const att of msg.attachments.values()) {
-                lines.push(`  [Attachment] ${att.url}`);
-              }
-            }
-          }
-
-          const transcriptBuffer = Buffer.from(lines.join("\n"), "utf-8");
-          const attachment = new AttachmentBuilder(transcriptBuffer, {
-            name: `transcript-${interaction.channel.name}.txt`.slice(0, 90),
-          });
-
-          const transcriptEmbed = new EmbedBuilder()
-            .setTitle("📜 Ticket Transcript Archived")
-            .setColor(0x10b981)
-            .addFields(
-              { name: "Ticket Channel", value: `#${interaction.channel.name}`, inline: true },
-              { name: "Ticket Owner", value: creatorId ? `<@${creatorId}>` : "Unknown", inline: true },
-              { name: "Closed By", value: `<@${interaction.user.id}>`, inline: true },
-              { name: "Messages Saved", value: `${chronological.length}`, inline: true }
-            )
-            .setTimestamp();
-
           await transcriptChannel.send({
             embeds: [transcriptEmbed],
-            files: [attachment],
+            files: [new AttachmentBuilder(transcriptBuffer, { name: transcriptFileName })],
           });
         }
       } catch (transcriptErr) {
-        logger.error({ transcriptErr }, "Failed to save ticket transcript");
+        logger.error({ transcriptErr }, "Failed to save ticket transcript to channel");
+      }
+    }
+
+    // 2. Send transcript to DM of the ticket creator and/or allocated DM user
+    if (transcriptBuffer && transcriptEmbed) {
+      const dmRecipients = new Set<string>();
+      if (creatorId) dmRecipients.add(creatorId);
+      if (panelConfig?.transcriptDmUserId && String(panelConfig.transcriptDmUserId).trim()) {
+        dmRecipients.add(String(panelConfig.transcriptDmUserId).trim());
+      }
+
+      for (const userId of dmRecipients) {
+        try {
+          const targetUser = await interaction.client.users.fetch(userId).catch(() => null);
+          if (targetUser) {
+            await targetUser.send({
+              content: `Here is the transcript for ticket **#${interaction.channel.name}** in **${interaction.guild?.name || "the server"}**:`,
+              embeds: [transcriptEmbed],
+              files: [new AttachmentBuilder(transcriptBuffer, { name: transcriptFileName })],
+            }).catch((dmErr: any) => {
+              logger.warn({ userId, err: dmErr?.message }, "Could not DM ticket transcript to user");
+            });
+          }
+        } catch (dmLoopErr) {
+          logger.warn({ userId, dmLoopErr }, "Failed fetching user for transcript DM");
+        }
       }
     }
 
@@ -529,16 +564,14 @@ async function handleCloseTicketButton(interaction: any): Promise<void> {
       await interaction.channel.setLocked(true, `Closed by ${interaction.user.tag}`);
       await interaction.channel.setArchived(true, `Closed by ${interaction.user.tag}`);
     } else {
-      // Hide and lock ticket channel from the creator while preserving it for staff
-      if (creatorId) {
-        await interaction.channel.permissionOverwrites.edit(creatorId, {
-          ViewChannel: false,
-          SendMessages: false,
-        }).catch(() => {});
-      }
-      if (!interaction.channel.name.startsWith("closed-")) {
-        await interaction.channel.setName(`closed-${interaction.channel.name}`.slice(0, 100)).catch(() => {});
-      }
+      // Automatically delete the ticket channel after a brief delay so the closing message is visible
+      const channelToDelete = interaction.channel;
+      const closedByTag = interaction.user.tag;
+      setTimeout(() => {
+        channelToDelete.delete(`Ticket closed by ${closedByTag}`).catch((delErr: any) => {
+          logger.error({ delErr, channelId: channelToDelete.id }, "Failed to delete closed ticket channel");
+        });
+      }, 3000);
     }
   } catch (error: any) {
     logger.error({ error }, "Error processing close ticket button click");

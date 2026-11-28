@@ -84,6 +84,7 @@ export default function Home() {
   const [ticketPanelChannelId, setTicketPanelChannelId] = useState("");
   const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
   const [ticketTranscriptChannelId, setTicketTranscriptChannelId] = useState("");
+  const [ticketTranscriptDmUserId, setTicketTranscriptDmUserId] = useState("");
   const [ticketManagerRoleId, setTicketManagerRoleId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
   const [ticketDescription, setTicketDescription] = useState("Select a product or category below to open a private support ticket.");
@@ -742,6 +743,7 @@ export default function Home() {
           panelChannelId: ticketPanelChannelId,
           ticketTargetChannelId: ticketTargetChannelId,
           transcriptChannelId: ticketTranscriptChannelId,
+          transcriptDmUserId: ticketTranscriptDmUserId,
           managerRoleId: ticketManagerRoleId,
           title: ticketTitle,
           description: ticketDescription,
@@ -806,6 +808,7 @@ export default function Home() {
     setTicketPanelChannelId(panel.panelChannelId || "");
     setTicketTargetChannelId(panel.ticketTargetChannelId || "");
     setTicketTranscriptChannelId(panel.transcriptChannelId || "");
+    setTicketTranscriptDmUserId(panel.transcriptDmUserId || "");
     setTicketManagerRoleId(panel.managerRoleId || "");
     setTicketTitle(panel.title || "Support Tickets");
     setTicketDescription(panel.description || "Select a product or category below to open a private support ticket.");
@@ -1771,6 +1774,7 @@ export default function Home() {
                               setTicketPanelChannelId("");
                               setTicketTargetChannelId("");
                               setTicketTranscriptChannelId("");
+                              setTicketTranscriptDmUserId("");
                               setTicketManagerRoleId("");
                               setTicketTitle("Support Tickets");
                               setTicketDescription("Select a product or category below to open a private support ticket.");
@@ -1897,6 +1901,18 @@ export default function Home() {
                             ))}
                           </select>
                           <p className="text-[10px] text-zinc-500">Closed ticket transcripts are saved forever here. Only the Ticket Manager Role and Admins can view this channel.</p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Allocated Transcript DM User ID (Optional)</label>
+                          <input
+                            type="text"
+                            placeholder="Discord User ID (e.g. 123456789012345678)"
+                            value={ticketTranscriptDmUserId}
+                            onChange={(e) => setTicketTranscriptDmUserId(e.target.value)}
+                            className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          />
+                          <p className="text-[10px] text-zinc-500">Ticket transcripts are sent to the ticket creator&apos;s DM and (if set) also to this allocated user&apos;s DM before the channel is deleted.</p>
                         </div>
 
                         <div className="space-y-1.5">

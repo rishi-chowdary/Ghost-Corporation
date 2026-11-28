@@ -84,6 +84,7 @@ export interface IGuild extends Document {
     panelChannelId: string;
     ticketTargetChannelId: string;
     transcriptChannelId?: string;
+    transcriptDmUserId?: string;
     managerRoleId?: string;
     title: string;
     description: string;
@@ -112,6 +113,7 @@ export interface IGuild extends Document {
     panelChannelId: string;
     ticketTargetChannelId: string;
     transcriptChannelId?: string;
+    transcriptDmUserId?: string;
     managerRoleId?: string;
     title: string;
     description: string;
@@ -235,6 +237,7 @@ const TicketPanelSchema = new Schema({
   panelChannelId: { type: String, default: "" },
   ticketTargetChannelId: { type: String, default: "" },
   transcriptChannelId: { type: String, default: "" },
+  transcriptDmUserId: { type: String, default: "" },
   managerRoleId: { type: String, default: "" },
   title: { type: String, default: "Support Tickets" },
   description: { type: String, default: "Click the button below to open a private support ticket." },

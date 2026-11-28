@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { 
       guildId, action, panelId, 
-      panelChannelId, ticketTargetChannelId, transcriptChannelId,
+      panelChannelId, ticketTargetChannelId, transcriptChannelId, transcriptDmUserId,
       title, description, buttonLabel, panelType, dropdownPlaceholder, dropdownMenus,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
       mentions, managerRoleId, categories, welcomeMessage, closeBtnLabel
@@ -310,6 +310,7 @@ export async function POST(req: NextRequest) {
         panelChannelId,
         ticketTargetChannelId: ticketTargetChannelId || "",
         transcriptChannelId: transcriptChannelId || "",
+        transcriptDmUserId: transcriptDmUserId || "",
         managerRoleId: managerRoleId || "",
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
@@ -402,6 +403,7 @@ export async function POST(req: NextRequest) {
         panelChannelId,
         ticketTargetChannelId: ticketTargetChannelId || "",
         transcriptChannelId: transcriptChannelId || "",
+        transcriptDmUserId: transcriptDmUserId || "",
         managerRoleId: managerRoleId || "",
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
