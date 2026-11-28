@@ -255,7 +255,7 @@ export async function enqueueTracks(
     if (!voiceChannel.joinable) {
       throw new Error("I do not have permission to join your voice channel.");
     }
-    if (!voiceChannel.speakable) {
+    if ("speakable" in voiceChannel && !voiceChannel.speakable) {
       throw new Error("I do not have permission to speak in your voice channel.");
     }
 
