@@ -12,6 +12,8 @@ import {
 } from "@discordjs/voice";
 import ytdl from "@distube/ytdl-core";
 import ytSearch from "yt-search";
+import play from "play-dl";
+import { Readable } from "stream";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -34,12 +36,50 @@ try {
   // Fallback to system ffmpeg if available
 }
 
+const PIPED_INSTANCES = [
+  "https://pipedapi.kavin.rocks",
+  "https://pipedapi.adminforge.de",
+  "https://api.piped.private.coffee",
+  "https://pipedapi.r4fo.com",
+];
+
+const INVIDIOUS_INSTANCES = [
+  "https://inv.nadeko.net",
+  "https://invidious.nerdvpn.de",
+  "https://yewtu.be",
+];
+
+let soundcloudInitialized = false;
+async function ensureSoundCloudReady() {
+  if (soundcloudInitialized) return;
+  try {
+    const clientID = await play.getFreeClientID();
+    await play.setToken({ soundcloud: { client_id: clientID } });
+    soundcloudInitialized = true;
+  } catch {
+    // ignore if SoundCloud client ID fetch fails
+  }
+}
+
+function extractYouTubeVideoId(url: string): string | null {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+function formatDuration(secs: number): string {
+  if (!secs || !Number.isFinite(secs) || secs <= 0) return "Live";
+  const mins = Math.floor(secs / 60);
+  const rem = Math.floor(secs % 60);
+  return `${mins}:${rem.toString().padStart(2, "0")}`;
+}
+
 export interface MusicTrack {
   title: string;
   url: string;
   duration: string;
   thumbnail: string;
   requestedBy: string;
+  source?: "youtube" | "soundcloud" | "direct";
 }
 
 interface GuildMusicState {
@@ -86,61 +126,311 @@ export function buildMusicControlRow(isPaused = false): ActionRowBuilder<ButtonB
   );
 }
 
+async function fetchJsonWithTimeout(url: string, timeoutMs = 6000): Promise<any | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "GhostCorpBot/1.0" },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function searchViaPiped(query: string, requestedBy: string): Promise<MusicTrack[]> {
+  for (const base of PIPED_INSTANCES) {
+    const data = await fetchJsonWithTimeout(`${base}/search?q=${encodeURIComponent(query)}&filter=videos`);
+    const items: any[] = data?.items || [];
+    const first = items.find((i) => i.type === "stream" || i.url?.includes("watch?v="));
+    if (first) {
+      const videoId = extractYouTubeVideoId(`https://www.youtube.com${first.url}`) || first.url?.replace("/watch?v=", "");
+      if (videoId) {
+        return [
+          {
+            title: first.title || query,
+            url: `https://www.youtube.com/watch?v=${videoId}`,
+            duration: formatDuration(Number(first.duration || 0)),
+            thumbnail: first.thumbnail || "",
+            requestedBy,
+            source: "youtube",
+          },
+        ];
+      }
+    }
+  }
+  return [];
+}
+
+async function searchViaInvidious(query: string, requestedBy: string): Promise<MusicTrack[]> {
+  for (const base of INVIDIOUS_INSTANCES) {
+    const data = await fetchJsonWithTimeout(`${base}/api/v1/search?q=${encodeURIComponent(query)}&type=video`);
+    if (Array.isArray(data) && data.length > 0 && data[0].videoId) {
+      const v = data[0];
+      return [
+        {
+          title: v.title || query,
+          url: `https://www.youtube.com/watch?v=${v.videoId}`,
+          duration: formatDuration(Number(v.lengthSeconds || 0)),
+          thumbnail: v.videoThumbnails?.[0]?.url || "",
+          requestedBy,
+          source: "youtube",
+        },
+      ];
+    }
+  }
+  return [];
+}
+
+async function getYouTubeInfoFallback(videoId: string, requestedBy: string): Promise<MusicTrack | null> {
+  // 1. Try Piped
+  for (const base of PIPED_INSTANCES) {
+    const data = await fetchJsonWithTimeout(`${base}/streams/${videoId}`);
+    if (data && data.title) {
+      return {
+        title: data.title,
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        duration: formatDuration(Number(data.duration || 0)),
+        thumbnail: data.thumbnailUrl || "",
+        requestedBy,
+        source: "youtube",
+      };
+    }
+  }
+
+  // 2. Try Invidious
+  for (const base of INVIDIOUS_INSTANCES) {
+    const data = await fetchJsonWithTimeout(`${base}/api/v1/videos/${videoId}`);
+    if (data && data.title) {
+      return {
+        title: data.title,
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        duration: formatDuration(Number(data.lengthSeconds || 0)),
+        thumbnail: data.videoThumbnails?.[0]?.url || "",
+        requestedBy,
+        source: "youtube",
+      };
+    }
+  }
+
+  // 3. Try YouTube oEmbed (almost never 429s)
+  const oembed = await fetchJsonWithTimeout(
+    `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
+  );
+  if (oembed && oembed.title) {
+    return {
+      title: oembed.title,
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      duration: "Audio",
+      thumbnail: oembed.thumbnail_url || "",
+      requestedBy,
+      source: "youtube",
+    };
+  }
+
+  return null;
+}
+
 /**
- * Resolves a song name, YouTube video link, or YouTube playlist link into MusicTrack[].
+ * Resolves a song name, YouTube link, SoundCloud link, or direct audio URL into MusicTrack[].
  */
 export async function resolveMusicQuery(query: string, requestedBy: string): Promise<MusicTrack[]> {
   const trimmed = query.trim();
 
-  // Check if it's a YouTube playlist URL (without a specific video or explicit playlist)
-  const listMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-  if (listMatch && !ytdl.validateURL(trimmed)) {
-    const playlist = await ytSearch({ listId: listMatch[1] });
-    if (playlist && playlist.videos && playlist.videos.length > 0) {
-      return playlist.videos.slice(0, 50).map((v: any) => ({
-        title: v.title,
-        url: `https://www.youtube.com/watch?v=${v.videoId}`,
-        duration: v.duration?.timestamp || "Live",
-        thumbnail: v.thumbnail || "",
-        requestedBy,
-      }));
-    }
-  }
-
-  // Direct YouTube video URL
-  if (ytdl.validateURL(trimmed)) {
-    const info = await ytdl.getBasicInfo(trimmed);
-    const details = info.videoDetails;
-    const secs = parseInt(details.lengthSeconds || "0", 10);
-    const mins = Math.floor(secs / 60);
-    const rem = secs % 60;
-    const duration = secs > 0 ? `${mins}:${rem.toString().padStart(2, "0")}` : "Live";
-
+  // Direct audio file URL
+  if (/^https?:\/\/.+\.(mp3|wav|ogg|m4a|flac|aac)(\?.*)?$/i.test(trimmed)) {
     return [
       {
-        title: details.title,
-        url: details.video_url,
-        duration,
-        thumbnail: details.thumbnails?.[details.thumbnails.length - 1]?.url || "",
+        title: trimmed.split("/").pop()?.split("?")[0] || "Audio Stream",
+        url: trimmed,
+        duration: "Stream",
+        thumbnail: "",
         requestedBy,
+        source: "direct",
       },
     ];
   }
 
-  // Search by song name
-  const searchRes = await ytSearch(trimmed);
-  const top = searchRes.videos?.[0];
-  if (!top) return [];
+  // SoundCloud URL
+  if (/^https?:\/\/(www\.|m\.)?soundcloud\.com\//i.test(trimmed)) {
+    await ensureSoundCloudReady();
+    const scInfo: any = await play.soundcloud(trimmed).catch(() => null);
+    if (scInfo?.type === "track") {
+      return [
+        {
+          title: scInfo.name,
+          url: scInfo.url,
+          duration: formatDuration(scInfo.durationInSec || 0),
+          thumbnail: scInfo.thumbnail || "",
+          requestedBy,
+          source: "soundcloud",
+        },
+      ];
+    }
+  }
 
-  return [
-    {
-      title: top.title,
-      url: top.url,
-      duration: top.timestamp || "Live",
-      thumbnail: top.thumbnail || "",
-      requestedBy,
-    },
-  ];
+  // YouTube playlist URL
+  const listMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  if (listMatch && !extractYouTubeVideoId(trimmed)) {
+    try {
+      const playlist = await ytSearch({ listId: listMatch[1] });
+      if (playlist && playlist.videos && playlist.videos.length > 0) {
+        return playlist.videos.slice(0, 50).map((v: any) => ({
+          title: v.title,
+          url: `https://www.youtube.com/watch?v=${v.videoId}`,
+          duration: v.duration?.timestamp || "Live",
+          thumbnail: v.thumbnail || "",
+          requestedBy,
+          source: "youtube",
+        }));
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // Direct YouTube video URL
+  const videoId = extractYouTubeVideoId(trimmed);
+  if (videoId) {
+    try {
+      const info = await ytdl.getBasicInfo(trimmed);
+      const details = info.videoDetails;
+      return [
+        {
+          title: details.title,
+          url: details.video_url,
+          duration: formatDuration(parseInt(details.lengthSeconds || "0", 10)),
+          thumbnail: details.thumbnails?.[details.thumbnails.length - 1]?.url || "",
+          requestedBy,
+          source: "youtube",
+        },
+      ];
+    } catch {
+      const fallbackTrack = await getYouTubeInfoFallback(videoId, requestedBy);
+      if (fallbackTrack) return [fallbackTrack];
+      throw new Error("YouTube rate-limited this link. Try searching by song name instead.");
+    }
+  }
+
+  // Search by song name: Piped -> Invidious -> yt-search -> SoundCloud
+  const pipedResults = await searchViaPiped(trimmed, requestedBy);
+  if (pipedResults.length > 0) return pipedResults;
+
+  const invidiousResults = await searchViaInvidious(trimmed, requestedBy);
+  if (invidiousResults.length > 0) return invidiousResults;
+
+  try {
+    const searchRes = await ytSearch(trimmed);
+    const top = searchRes?.videos?.[0];
+    if (top) {
+      return [
+        {
+          title: top.title,
+          url: top.url,
+          duration: top.timestamp || "Live",
+          thumbnail: top.thumbnail || "",
+          requestedBy,
+          source: "youtube",
+        },
+      ];
+    }
+  } catch {
+    // fall through to SoundCloud
+  }
+
+  try {
+    await ensureSoundCloudReady();
+    const scTracks = await play.search(trimmed, { limit: 1, source: { soundcloud: "tracks" } });
+    if (scTracks && scTracks.length > 0) {
+      const t: any = scTracks[0];
+      return [
+        {
+          title: t.name || trimmed,
+          url: t.url,
+          duration: formatDuration(t.durationInSec || 0),
+          thumbnail: t.thumbnail || "",
+          requestedBy,
+          source: "soundcloud",
+        },
+      ];
+    }
+  } catch {
+    // ignore
+  }
+
+  return [];
+}
+
+async function createTrackResource(track: MusicTrack) {
+  if (track.source === "direct") {
+    return createAudioResource(track.url, { inputType: StreamType.Arbitrary });
+  }
+
+  if (track.source === "soundcloud" || /soundcloud\.com/i.test(track.url)) {
+    await ensureSoundCloudReady();
+    const scStream = await play.stream(track.url);
+    return createAudioResource(scStream.stream, { inputType: scStream.type });
+  }
+
+  const videoId = extractYouTubeVideoId(track.url);
+
+  // 1. Try Piped audio stream URL (avoids YouTube 429 on Render IPs)
+  if (videoId) {
+    for (const base of PIPED_INSTANCES) {
+      const data = await fetchJsonWithTimeout(`${base}/streams/${videoId}`);
+      const audioStreams: any[] = data?.audioStreams || [];
+      if (audioStreams.length > 0) {
+        audioStreams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+        const bestUrl = audioStreams[0]?.url;
+        if (bestUrl) {
+          const res = await fetch(bestUrl).catch(() => null);
+          if (res?.ok && res.body) {
+            return createAudioResource(Readable.fromWeb(res.body as any), {
+              inputType: StreamType.Arbitrary,
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Try Invidious audio stream URL
+    for (const base of INVIDIOUS_INSTANCES) {
+      const data = await fetchJsonWithTimeout(`${base}/api/v1/videos/${videoId}`);
+      const formats: any[] = (data?.adaptiveFormats || []).filter((f: any) =>
+        String(f.type || "").startsWith("audio/")
+      );
+      if (formats.length > 0) {
+        formats.sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
+        const bestUrl = formats[0]?.url;
+        if (bestUrl) {
+          const res = await fetch(bestUrl).catch(() => null);
+          if (res?.ok && res.body) {
+            return createAudioResource(Readable.fromWeb(res.body as any), {
+              inputType: StreamType.Arbitrary,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Fallback to ytdl-core
+  const stream = ytdl(track.url, {
+    filter: "audioonly",
+    quality: "highestaudio",
+    highWaterMark: 1 << 25,
+  });
+
+  stream.on("error", (err) => {
+    logger.error({ err, url: track.url }, "ytdl stream error");
+  });
+
+  return createAudioResource(stream, { inputType: StreamType.Arbitrary });
 }
 
 function clearIdleTimer(state: GuildMusicState) {
@@ -198,20 +488,7 @@ async function playNextTrack(guildId: string): Promise<void> {
   state.isPaused = false;
 
   try {
-    const stream = ytdl(next.url, {
-      filter: "audioonly",
-      quality: "highestaudio",
-      highWaterMark: 1 << 25,
-    });
-
-    stream.on("error", (err) => {
-      logger.error({ err, guildId, url: next.url }, "ytdl stream error");
-    });
-
-    const resource = createAudioResource(stream, {
-      inputType: StreamType.Arbitrary,
-    });
-
+    const resource = await createTrackResource(next);
     state.player.play(resource);
 
     if (state.textChannel && "send" in state.textChannel) {
@@ -239,6 +516,11 @@ async function playNextTrack(guildId: string): Promise<void> {
     }
   } catch (err) {
     logger.error({ err, guildId, track: next.title }, "Failed to play track, skipping");
+    if (state.textChannel && "send" in state.textChannel) {
+      await state.textChannel
+        .send(`⚠️ Could not stream **${next.title}** (YouTube rate-limit). Skipping...`)
+        .catch(() => {});
+    }
     await playNextTrack(guildId);
   }
 }
@@ -381,4 +663,3 @@ export function getQueueSnapshot(guildId: string): {
     voiceChannelId: state.voiceChannelId,
   };
 }
-
