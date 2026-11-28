@@ -90,7 +90,10 @@ export interface IGuild extends Document {
       id: string;
       name: string;
       buttonLabel: string;
+      description?: string;
     }[];
+    panelType?: "buttons" | "dropdown";
+    dropdownPlaceholder?: string;
     buttonLabel?: string;
     color?: string;
     imageUrl?: string;
@@ -113,7 +116,10 @@ export interface IGuild extends Document {
       id: string;
       name: string;
       buttonLabel: string;
+      description?: string;
     }[];
+    panelType?: "buttons" | "dropdown";
+    dropdownPlaceholder?: string;
     buttonLabel?: string;
     color?: string;
     imageUrl?: string;
@@ -200,6 +206,7 @@ const TicketCategorySchema = new Schema({
   id: { type: String, required: true },
   name: { type: String, required: true },
   buttonLabel: { type: String, required: true },
+  description: { type: String, default: "" },
 });
 
 const TicketPanelSchema = new Schema({
@@ -211,6 +218,8 @@ const TicketPanelSchema = new Schema({
   title: { type: String, default: "Support Tickets" },
   description: { type: String, default: "Click the button below to open a private support ticket." },
   categories: { type: [TicketCategorySchema], default: [] },
+  panelType: { type: String, enum: ["buttons", "dropdown"], default: "dropdown" },
+  dropdownPlaceholder: { type: String, default: "Select a product to open a ticket..." },
   buttonLabel: { type: String, default: "Create Ticket" },
   color: { type: String, default: "#5865F2" },
   imageUrl: { type: String, default: "" },

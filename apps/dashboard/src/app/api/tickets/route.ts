@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const { 
       guildId, action, panelId, 
       panelChannelId, ticketTargetChannelId, 
-      title, description, buttonLabel,
+      title, description, buttonLabel, panelType, dropdownPlaceholder,
       color, imageUrl, thumbnailUrl, footerText, footerIconUrl, authorName, authorIconUrl,
       mentions, managerRoleId, categories, welcomeMessage, closeBtnLabel
     } = body;
@@ -79,12 +79,70 @@ export async function POST(req: NextRequest) {
 
     let discordMessageId = "";
     
+    const resolvedPanelType: "buttons" | "dropdown" = panelType === "buttons" ? "buttons" : "dropdown";
+
+    const panelComponents =
+      resolvedPanelType === "buttons"
+        ? [
+            {
+              type: 1,
+              components:
+                categories && categories.length > 0
+                  ? categories.slice(0, 5).map((cat: any) => ({
+                      type: 2,
+                      style: 1,
+                      label: (cat.buttonLabel || cat.name || "Create Ticket").slice(0, 80),
+                      custom_id: `create_ticket_${panelId}_${cat.id}`,
+                      emoji: { name: "🎫" },
+                    }))
+                  : [
+                      {
+                        type: 2,
+                        style: 1,
+                        label: (buttonLabel || "Create Ticket").slice(0, 80),
+                        custom_id: `create_ticket_${panelId}_default`,
+                        emoji: { name: "🎫" },
+                      },
+                    ],
+            },
+          ]
+        : [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 3,
+                  custom_id: `create_ticket_select_${panelId}`,
+                  placeholder: (dropdownPlaceholder || "Select a product to open a ticket...").slice(0, 150),
+                  min_values: 1,
+                  max_values: 1,
+                  options: (categories && categories.length > 0
+                    ? categories.slice(0, 25)
+                    : [
+                        {
+                          id: "default",
+                          name: "Support",
+                          buttonLabel: buttonLabel || "Create Ticket",
+                          description: "Open a private support ticket",
+                        },
+                      ]
+                  ).map((cat: any) => ({
+                    label: (cat.buttonLabel || cat.name || "Create Ticket").slice(0, 100),
+                    value: String(cat.id),
+                    ...(cat.description ? { description: String(cat.description).slice(0, 100) } : {}),
+                    emoji: { name: "🛒" },
+                  })),
+                },
+              ],
+            },
+          ];
+
     // Construct payload for Discord
     const embedPayload = {
       embeds: [
         {
           title: title || "Support Tickets",
-          description: description || "Click the button below to open a private support ticket.",
+          description: description || "Select a product or category below to open a private support ticket.",
           color: color ? parseInt(color.replace(/^#/, ''), 16) : 0x10b981,
           ...(imageUrl ? { image: { url: imageUrl } } : {}),
           ...(thumbnailUrl ? { thumbnail: { url: thumbnailUrl } } : {}),
@@ -92,26 +150,7 @@ export async function POST(req: NextRequest) {
           ...(authorName ? { author: { name: authorName, icon_url: authorIconUrl || undefined } } : {}),
         }
       ],
-      components: [
-        {
-          type: 1,
-          components: (categories && categories.length > 0 ? categories.slice(0, 5).map((cat: any) => ({
-            type: 2,
-            style: 1,
-            label: cat.buttonLabel || "Create Ticket",
-            custom_id: `create_ticket_${panelId}_${cat.id}`,
-            emoji: { name: "🎫" }
-          })) : [
-            {
-              type: 2,
-              style: 1,
-              label: buttonLabel || "Create Ticket",
-              custom_id: `create_ticket_${panelId}_default`,
-              emoji: { name: "🎫" }
-            }
-          ])
-        }
-      ]
+      components: panelComponents,
     };
 
     if (action === "create") {
@@ -142,6 +181,8 @@ export async function POST(req: NextRequest) {
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
         categories: categories || [],
+        panelType: resolvedPanelType,
+        dropdownPlaceholder: dropdownPlaceholder || "Select a product to open a ticket...",
         buttonLabel: buttonLabel || "Create Ticket",
         color: color || "#10b981",
         imageUrl: imageUrl || "",
@@ -186,6 +227,8 @@ export async function POST(req: NextRequest) {
         title: title || "Support Tickets",
         description: description || "Click the button below to open a private support ticket.",
         categories: categories || [],
+        panelType: resolvedPanelType,
+        dropdownPlaceholder: dropdownPlaceholder || "Select a product to open a ticket...",
         buttonLabel: buttonLabel || "Create Ticket",
         color: color || "#10b981",
         imageUrl: imageUrl || "",

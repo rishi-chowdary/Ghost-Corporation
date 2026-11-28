@@ -98,9 +98,9 @@ async function handleVerificationButton(interaction: any): Promise<void> {
 }
 
 /**
- * Handles clicks on the "Create Ticket" button.
+ * Handles ticket creation from either a panel button click or a product dropdown selection.
  */
-async function handleTicketButton(interaction: any): Promise<void> {
+async function createTicketInteraction(interaction: any, panelId?: string, categoryId?: string): Promise<void> {
   const guildId = interaction.guildId;
   const guild = interaction.guild;
   if (!guildId || !guild) return;
@@ -109,18 +109,6 @@ async function handleTicketButton(interaction: any): Promise<void> {
     await interaction.deferReply({ ephemeral: true });
 
     const dbGuild = await Guild.findOne({ guildId });
-    
-    // Parse customId format: create_ticket_[panelId]_[categoryId]
-    const parts = interaction.customId.split("_");
-    let panelId: string | undefined;
-    let categoryId: string | undefined;
-
-    if (parts.length >= 4) {
-      panelId = parts[2];
-      categoryId = parts.slice(3).join("_");
-    } else if (parts.length === 3) {
-      categoryId = parts[2];
-    }
 
     let config: any = undefined;
     if (panelId) {
@@ -339,6 +327,34 @@ async function handleTicketButton(interaction: any): Promise<void> {
 }
 
 /**
+ * Handles clicks on the "Create Ticket" button.
+ */
+async function handleTicketButton(interaction: any): Promise<void> {
+  // Parse customId format: create_ticket_[panelId]_[categoryId]
+  const parts = interaction.customId.split("_");
+  let panelId: string | undefined;
+  let categoryId: string | undefined;
+
+  if (parts.length >= 4) {
+    panelId = parts[2];
+    categoryId = parts.slice(3).join("_");
+  } else if (parts.length === 3) {
+    categoryId = parts[2];
+  }
+
+  await createTicketInteraction(interaction, panelId, categoryId);
+}
+
+/**
+ * Handles selection of a product/category from a ticket panel dropdown menu.
+ */
+async function handleTicketProductSelect(interaction: any): Promise<void> {
+  const panelId = interaction.customId.slice("create_ticket_select_".length);
+  const categoryId = interaction.values?.[0] || "default";
+  await createTicketInteraction(interaction, panelId, categoryId);
+}
+
+/**
  * Handles clicks on the "Close Ticket" button.
  */
 async function handleCloseTicketButton(interaction: any): Promise<void> {
@@ -459,7 +475,11 @@ async function handleTicketChannelSelect(interaction: any): Promise<void> {
 export async function handleInteraction(interaction: Interaction) {
   // Handle string select menu interactions
   if (interaction.isStringSelectMenu()) {
-    if (interaction.customId === "ticket_channel_select") {
+    if (interaction.customId.startsWith("create_ticket_select_")) {
+      await handleTicketProductSelect(interaction).catch((err) => {
+        logger.error({ err }, "Failed handling ticket product select");
+      });
+    } else if (interaction.customId === "ticket_channel_select") {
       await handleTicketChannelSelect(interaction).catch((err) => {
         logger.error({ err }, "Failed handling ticket channel select");
       });

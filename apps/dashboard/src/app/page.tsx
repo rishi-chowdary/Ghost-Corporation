@@ -84,8 +84,10 @@ export default function Home() {
   const [ticketTargetChannelId, setTicketTargetChannelId] = useState("");
   const [ticketManagerRoleId, setTicketManagerRoleId] = useState("");
   const [ticketTitle, setTicketTitle] = useState("Support Tickets");
-  const [ticketDescription, setTicketDescription] = useState("Click the button below to open a private support ticket.");
-  const [ticketCategories, setTicketCategories] = useState<{ id: string; name: string; buttonLabel: string; }[]>([]);
+  const [ticketDescription, setTicketDescription] = useState("Select a product or category below to open a private support ticket.");
+  const [ticketCategories, setTicketCategories] = useState<{ id: string; name: string; buttonLabel: string; description?: string }[]>([]);
+  const [ticketPanelType, setTicketPanelType] = useState<"dropdown" | "buttons">("dropdown");
+  const [ticketDropdownPlaceholder, setTicketDropdownPlaceholder] = useState("Select a product to open a ticket...");
   const [ticketButtonLabel, setTicketButtonLabel] = useState("Create Ticket");
   const [ticketColor, setTicketColor] = useState("#10b981");
   const [ticketImageUrl, setTicketImageUrl] = useState("");
@@ -713,6 +715,8 @@ export default function Home() {
           title: ticketTitle,
           description: ticketDescription,
           categories: ticketCategories,
+          panelType: ticketPanelType,
+          dropdownPlaceholder: ticketDropdownPlaceholder,
           buttonLabel: ticketButtonLabel,
           color: ticketColor,
           imageUrl: ticketImageUrl,
@@ -771,8 +775,10 @@ export default function Home() {
     setTicketTargetChannelId(panel.ticketTargetChannelId || "");
     setTicketManagerRoleId(panel.managerRoleId || "");
     setTicketTitle(panel.title || "Support Tickets");
-    setTicketDescription(panel.description || "Click the button below to open a private support ticket.");
+    setTicketDescription(panel.description || "Select a product or category below to open a private support ticket.");
     setTicketCategories(panel.categories || []);
+    setTicketPanelType(panel.panelType === "buttons" ? "buttons" : "dropdown");
+    setTicketDropdownPlaceholder(panel.dropdownPlaceholder || "Select a product to open a ticket...");
     setTicketButtonLabel(panel.buttonLabel || "Create Ticket");
     setTicketColor(panel.color || "#10b981");
     setTicketImageUrl(panel.imageUrl || "");
@@ -1602,8 +1608,10 @@ export default function Home() {
                               setTicketTargetChannelId("");
                               setTicketManagerRoleId("");
                               setTicketTitle("Support Tickets");
-                              setTicketDescription("Click the button below to open a private support ticket.");
+                              setTicketDescription("Select a product or category below to open a private support ticket.");
                               setTicketCategories([]);
+                              setTicketPanelType("dropdown");
+                              setTicketDropdownPlaceholder("Select a product to open a ticket...");
                               setTicketButtonLabel("Create Ticket");
                               setTicketColor("#10b981");
                               setTicketImageUrl("");
@@ -1725,6 +1733,39 @@ export default function Home() {
                           <p className="text-[10px] text-zinc-500">This role will be able to manage, review, chat, and close tickets.</p>
                         </div>
 
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-zinc-300">Panel Interaction Style</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setTicketPanelType("dropdown")}
+                              className={`py-2 px-3 rounded-lg text-xs font-bold border transition-all ${
+                                ticketPanelType === "dropdown"
+                                  ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                                  : "bg-black/40 border-white/10 text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              🛒 Dropdown Menu (Products)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTicketPanelType("buttons")}
+                              className={`py-2 px-3 rounded-lg text-xs font-bold border transition-all ${
+                                ticketPanelType === "buttons"
+                                  ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                                  : "bg-black/40 border-white/10 text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              🎫 Buttons
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-zinc-500">
+                            {ticketPanelType === "dropdown"
+                              ? "Users pick a product from a dropdown menu in your ticket channel to open a private ticket."
+                              : "Users click a button on the panel to open a private ticket."}
+                          </p>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-zinc-300">Panel Title</label>
@@ -1735,72 +1776,101 @@ export default function Home() {
                               className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                             />
                           </div>
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-zinc-300">Button Label</label>
-                            <input 
-                              type="text" 
-                              value={ticketButtonLabel}
-                              onChange={(e) => setTicketButtonLabel(e.target.value)}
-                              className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                            />
-                          </div>
+                          {ticketPanelType === "dropdown" ? (
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-semibold text-zinc-300">Dropdown Placeholder</label>
+                              <input 
+                                type="text" 
+                                value={ticketDropdownPlaceholder}
+                                onChange={(e) => setTicketDropdownPlaceholder(e.target.value)}
+                                placeholder="Select a product to open a ticket..."
+                                className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                              />
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-semibold text-zinc-300">Button Label</label>
+                              <input 
+                                type="text" 
+                                value={ticketButtonLabel}
+                                onChange={(e) => setTicketButtonLabel(e.target.value)}
+                                className="w-full bg-black/50 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                              />
+                            </div>
+                          )}
                         </div>
 
                         <div className="space-y-3 pt-2">
-                          <label className="text-xs font-semibold text-zinc-300">Ticket Categories (Max 5)</label>
+                          <label className="text-xs font-semibold text-zinc-300">
+                            {ticketPanelType === "dropdown" ? "Products / Ticket Options (Max 25)" : "Ticket Categories (Max 5)"}
+                          </label>
                           <div className="space-y-2">
                             {ticketCategories.map((cat, idx) => (
-                              <div key={cat.id} className="flex gap-2 items-center bg-black/50 p-2 rounded-lg border border-white/5">
+                              <div key={cat.id} className="flex flex-col sm:flex-row gap-2 sm:items-center bg-black/50 p-2.5 rounded-lg border border-white/5">
                                 <input
                                   type="text"
-                                  placeholder="Prefix (e.g. Support)"
+                                  placeholder="Product / Category Name (e.g. VIP)"
                                   value={cat.name}
                                   onChange={(e) => {
                                     const newCats = [...ticketCategories];
                                     newCats[idx].name = e.target.value;
                                     setTicketCategories(newCats);
                                   }}
-                                  className="w-1/3 bg-transparent border-none text-sm text-white focus:outline-none placeholder-zinc-600"
+                                  className="sm:w-1/3 bg-transparent border-b sm:border-b-0 sm:border-r border-white/10 pb-1.5 sm:pb-0 sm:pr-2 text-sm text-white focus:outline-none placeholder-zinc-600"
                                 />
-                                <div className="w-px h-6 bg-white/10" />
                                 <input
                                   type="text"
-                                  placeholder="Button Label (e.g. Create Ticket)"
+                                  placeholder={ticketPanelType === "dropdown" ? "Dropdown Label (e.g. VIP Plan - $10)" : "Button Label"}
                                   value={cat.buttonLabel}
                                   onChange={(e) => {
                                     const newCats = [...ticketCategories];
                                     newCats[idx].buttonLabel = e.target.value;
                                     setTicketCategories(newCats);
                                   }}
-                                  className="flex-1 bg-transparent border-none text-sm text-white focus:outline-none placeholder-zinc-600"
+                                  className="flex-1 bg-transparent border-b sm:border-b-0 sm:border-r border-white/10 pb-1.5 sm:pb-0 sm:pr-2 text-sm text-white focus:outline-none placeholder-zinc-600"
                                 />
+                                {ticketPanelType === "dropdown" && (
+                                  <input
+                                    type="text"
+                                    placeholder="Short description (optional)"
+                                    value={cat.description || ""}
+                                    onChange={(e) => {
+                                      const newCats = [...ticketCategories];
+                                      newCats[idx].description = e.target.value;
+                                      setTicketCategories(newCats);
+                                    }}
+                                    className="flex-1 bg-transparent border-none text-xs text-zinc-300 focus:outline-none placeholder-zinc-600"
+                                  />
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => setTicketCategories(ticketCategories.filter((c) => c.id !== cat.id))}
-                                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors"
+                                  className="self-end sm:self-auto p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>
                             ))}
-                            {ticketCategories.length < 5 && (
+                            {ticketCategories.length < (ticketPanelType === "dropdown" ? 25 : 5) && (
                               <button
                                 type="button"
                                 onClick={() =>
                                   setTicketCategories([
                                     ...ticketCategories,
-                                    { id: Math.random().toString(36).substring(7), name: "New Category", buttonLabel: "Create Ticket" },
+                                    { id: Math.random().toString(36).substring(7), name: "New Product", buttonLabel: "New Product", description: "" },
                                   ])
                                 }
                                 className="w-full py-2 border border-dashed border-white/20 rounded-lg text-xs font-bold text-zinc-400 hover:text-white hover:border-white/40 hover:bg-white/5 transition-all flex items-center justify-center gap-2"
                               >
-                                <Plus className="h-3 w-3" /> Add Category
+                                <Plus className="h-3 w-3" /> {ticketPanelType === "dropdown" ? "Add Product" : "Add Category"}
                               </button>
                             )}
                           </div>
                           {ticketCategories.length === 0 && (
                             <p className="text-[10px] text-amber-500">
-                              No categories defined. A default button will be used.
+                              {ticketPanelType === "dropdown"
+                                ? "No products added yet. A default option will be shown in the dropdown."
+                                : "No categories defined. A default button will be used."}
                             </p>
                           )}
                         </div>
@@ -2015,17 +2085,41 @@ export default function Home() {
                           </div>
                         )}
 
-                        <div className="mt-4 pt-2 flex flex-wrap gap-2">
-                          {ticketCategories.length > 0 ? (
-                            ticketCategories.map((cat) => (
-                              <button key={cat.id} disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
-                                🎫 {cat.buttonLabel || "Create Ticket"}
-                              </button>
-                            ))
+                        <div className="mt-4 pt-2">
+                          {ticketPanelType === "dropdown" ? (
+                            <div className="space-y-2">
+                              <div className="w-full px-3 py-2.5 bg-[#1e1f22] border border-[#3f4147] rounded text-xs text-[#949ba4] flex items-center justify-between">
+                                <span>{ticketDropdownPlaceholder || "Select a product to open a ticket..."}</span>
+                                <span>▾</span>
+                              </div>
+                              {ticketCategories.length > 0 && (
+                                <div className="bg-[#2b2d31] border border-[#1e1f22] rounded p-1.5 space-y-1">
+                                  {ticketCategories.slice(0, 5).map((cat) => (
+                                    <div key={cat.id} className="px-2 py-1 rounded bg-[#313338] text-xs text-white flex items-center justify-between gap-2">
+                                      <span className="truncate">🛒 {cat.buttonLabel || cat.name}</span>
+                                      {cat.description && <span className="text-[10px] text-zinc-400 truncate">{cat.description}</span>}
+                                    </div>
+                                  ))}
+                                  {ticketCategories.length > 5 && (
+                                    <p className="text-[10px] text-zinc-500 px-2">+ {ticketCategories.length - 5} more products in dropdown</p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           ) : (
-                            <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
-                              🎫 {ticketButtonLabel || "Create Ticket"}
-                            </button>
+                            <div className="flex flex-wrap gap-2">
+                              {ticketCategories.length > 0 ? (
+                                ticketCategories.map((cat) => (
+                                  <button key={cat.id} disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
+                                    🎫 {cat.buttonLabel || "Create Ticket"}
+                                  </button>
+                                ))
+                              ) : (
+                                <button disabled className="px-4 py-1.5 bg-[#5865F2] text-white text-sm font-medium rounded opacity-90 cursor-not-allowed flex items-center gap-2">
+                                  🎫 {ticketButtonLabel || "Create Ticket"}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
