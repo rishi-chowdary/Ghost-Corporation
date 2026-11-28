@@ -371,7 +371,58 @@ export async function resolveMusicQuery(query: string, requestedBy: string): Pro
   return [];
 }
 
-function spawnFfmpegRawFromUrl(url: string) {
+function waitForFfmpegResource(proc: ReturnType<typeof spawn>, label: string): Promise<ReturnType<typeof createAudioResource>> {
+  return new Promise((resolve, reject) => {
+    let stderrBuf = "";
+    let resolved = false;
+
+    const timer = setTimeout(() => {
+      if (!resolved) {
+        resolved = true;
+        try { proc.kill("SIGKILL"); } catch {}
+        reject(new Error(`${label}: ffmpeg timed out waiting for audio`));
+      }
+    }, 8000);
+
+    proc.stderr?.on("data", (d) => {
+      stderrBuf += d.toString();
+    });
+
+    proc.stdout?.once("data", (firstChunk: Buffer) => {
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(timer);
+      // Prepend the first chunk back into a PassThrough-like Readable wrapper
+      async function* withFirstChunk() {
+        yield firstChunk;
+        if (proc.stdout) {
+          for await (const chunk of proc.stdout) {
+            yield chunk;
+          }
+        }
+      }
+      resolve(createAudioResource(Readable.from(withFirstChunk()), { inputType: StreamType.Raw }));
+    });
+
+    proc.once("close", (code) => {
+      if (!resolved) {
+        resolved = true;
+        clearTimeout(timer);
+        reject(new Error(`${label}: ffmpeg exited (${code}) ${stderrBuf.trim()}`));
+      }
+    });
+
+    proc.once("error", (err) => {
+      if (!resolved) {
+        resolved = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+  });
+}
+
+function spawnFfmpegRawFromUrl(url: string, label = "url") {
   const proc = spawn(
     ffmpegPath,
     [
@@ -388,13 +439,10 @@ function spawnFfmpegRawFromUrl(url: string) {
     ],
     { stdio: ["ignore", "pipe", "pipe"] }
   );
-  proc.stderr.on("data", (d) => {
-    logger.warn({ err: d.toString().trim() }, "ffmpeg stderr");
-  });
-  return createAudioResource(proc.stdout, { inputType: StreamType.Raw });
+  return waitForFfmpegResource(proc, label);
 }
 
-function spawnFfmpegRawFromStream(inputStream: Readable) {
+function spawnFfmpegRawFromStream(inputStream: Readable, label = "stream") {
   const proc = spawn(
     ffmpegPath,
     [
@@ -409,70 +457,95 @@ function spawnFfmpegRawFromStream(inputStream: Readable) {
     { stdio: ["pipe", "pipe", "pipe"] }
   );
   inputStream.pipe(proc.stdin);
-  proc.stdin.on("error", () => {});
-  proc.stderr.on("data", (d) => {
-    logger.warn({ err: d.toString().trim() }, "ffmpeg stderr");
-  });
-  return createAudioResource(proc.stdout, { inputType: StreamType.Raw });
+  proc.stdin?.on("error", () => {});
+  return waitForFfmpegResource(proc, label);
 }
 
 async function createTrackResource(track: MusicTrack) {
   if (track.source === "direct") {
-    return spawnFfmpegRawFromUrl(track.url);
+    return await spawnFfmpegRawFromUrl(track.url, "direct");
   }
 
   if (track.source === "soundcloud" || /soundcloud\.com/i.test(track.url)) {
     await ensureSoundCloudReady();
     const scStream = await play.stream(track.url);
-    return spawnFfmpegRawFromStream(scStream.stream);
+    return await spawnFfmpegRawFromStream(scStream.stream, "soundcloud");
   }
 
   const videoId = extractYouTubeVideoId(track.url);
+  const errors: string[] = [];
 
-  // 1. Try Piped audio stream URL (avoids YouTube 429 on Render IPs)
+  // 1. Try Piped audio stream URL
   if (videoId) {
     for (const base of PIPED_INSTANCES) {
-      const data = await fetchJsonWithTimeout(`${base}/streams/${videoId}`);
-      const audioStreams: any[] = data?.audioStreams || [];
-      if (audioStreams.length > 0) {
-        audioStreams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-        const bestUrl = audioStreams[0]?.url;
-        if (bestUrl) {
-          logger.info({ source: "piped", base, videoId }, "Streaming track via Piped");
-          return spawnFfmpegRawFromUrl(bestUrl);
+      try {
+        const data = await fetchJsonWithTimeout(`${base}/streams/${videoId}`);
+        const audioStreams: any[] = data?.audioStreams || [];
+        if (audioStreams.length > 0) {
+          audioStreams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+          const bestUrl = audioStreams[0]?.url;
+          if (bestUrl) {
+            const res = await spawnFfmpegRawFromUrl(bestUrl, `piped:${base}`);
+            logger.info({ source: "piped", base, videoId }, "Streaming track via Piped");
+            return res;
+          }
         }
+      } catch (e: any) {
+        errors.push(e?.message || "piped failed");
       }
     }
 
     // 2. Try Invidious audio stream URL
     for (const base of INVIDIOUS_INSTANCES) {
-      const data = await fetchJsonWithTimeout(`${base}/api/v1/videos/${videoId}`);
-      const formats: any[] = (data?.adaptiveFormats || []).filter((f: any) =>
-        String(f.type || "").startsWith("audio/")
-      );
-      if (formats.length > 0) {
-        formats.sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
-        const bestUrl = formats[0]?.url;
-        if (bestUrl) {
-          logger.info({ source: "invidious", base, videoId }, "Streaming track via Invidious");
-          return spawnFfmpegRawFromUrl(bestUrl);
+      try {
+        const data = await fetchJsonWithTimeout(`${base}/api/v1/videos/${videoId}`);
+        const formats: any[] = (data?.adaptiveFormats || []).filter((f: any) =>
+          String(f.type || "").startsWith("audio/")
+        );
+        if (formats.length > 0) {
+          formats.sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
+          const bestUrl = formats[0]?.url;
+          if (bestUrl) {
+            const res = await spawnFfmpegRawFromUrl(bestUrl, `invidious:${base}`);
+            logger.info({ source: "invidious", base, videoId }, "Streaming track via Invidious");
+            return res;
+          }
         }
+      } catch (e: any) {
+        errors.push(e?.message || "invidious failed");
       }
     }
   }
 
-  // 3. Fallback to ytdl-core piped into ffmpeg-static
-  const stream = ytdl(track.url, {
-    filter: "audioonly",
-    quality: "highestaudio",
-    highWaterMark: 1 << 25,
-  });
+  // 3. Try ytdl-core piped into ffmpeg-static
+  try {
+    const stream = ytdl(track.url, {
+      filter: "audioonly",
+      quality: "highestaudio",
+      highWaterMark: 1 << 25,
+    });
+    stream.on("error", (err) => {
+      logger.error({ err, url: track.url }, "ytdl stream error");
+    });
+    return await spawnFfmpegRawFromStream(stream, "ytdl");
+  } catch (e: any) {
+    errors.push(e?.message || "ytdl failed");
+  }
 
-  stream.on("error", (err) => {
-    logger.error({ err, url: track.url }, "ytdl stream error");
-  });
+  // 4. Final fallback: search & stream matching track on SoundCloud
+  try {
+    await ensureSoundCloudReady();
+    const scTracks = await play.search(track.title, { limit: 1, source: { soundcloud: "tracks" } });
+    if (scTracks && scTracks.length > 0 && scTracks[0].url) {
+      const scStream = await play.stream(scTracks[0].url);
+      logger.info({ source: "soundcloud-fallback", title: track.title }, "Streaming track via SoundCloud fallback");
+      return await spawnFfmpegRawFromStream(scStream.stream, "soundcloud-fallback");
+    }
+  } catch (e: any) {
+    errors.push(e?.message || "soundcloud fallback failed");
+  }
 
-  return spawnFfmpegRawFromStream(stream);
+  throw new Error(`All audio providers failed: ${errors.slice(-2).join(" | ")}`);
 }
 
 function clearIdleTimer(state: GuildMusicState) {
