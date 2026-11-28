@@ -549,7 +549,10 @@ export async function enqueueTracks(
       debug: true,
     });
 
+    const debugMsgs: string[] = [];
     connection.on("debug", (msg) => {
+      debugMsgs.push(msg);
+      if (debugMsgs.length > 10) debugMsgs.shift();
       logger.info({ guildId: guild.id, msg }, "VoiceConnection debug");
     });
 
@@ -561,20 +564,22 @@ export async function enqueueTracks(
     });
 
     connection.on("error", (err) => {
+      debugMsgs.push(`ERR: ${err.message}`);
       logger.error({ err, guildId: guild.id }, "VoiceConnection error");
     });
 
     await entersState(connection, VoiceConnectionStatus.Ready, 20_000).catch((err) => {
       const stuckStatus = connection.state.status;
-      logger.error({ err, guildId: guild.id, status: stuckStatus }, "VoiceConnection failed to reach Ready");
+      logger.error({ err, guildId: guild.id, status: stuckStatus, debugMsgs }, "VoiceConnection failed to reach Ready");
       connection.destroy();
+      const tail = debugMsgs.slice(-3).join(" | ") || "no debug events";
       if (stuckStatus === VoiceConnectionStatus.Connecting) {
         throw new Error(
-          `Voice connection stuck in '${stuckStatus}' (UDP voice traffic appears blocked by the hosting provider).`
+          `Voice connection stuck in '${stuckStatus}' (UDP voice traffic appears blocked by the hosting provider). Debug: ${tail}`
         );
       }
       throw new Error(
-        `Could not connect to the voice channel in time (stuck in '${stuckStatus}').`
+        `Could not connect to the voice channel in time (stuck in '${stuckStatus}'). Debug: ${tail}`
       );
     });
 
