@@ -122,6 +122,12 @@ export default function Home() {
   const [musicError, setMusicError] = useState("");
   const [musicSuccess, setMusicSuccess] = useState("");
   const [isMusicLoading, setIsMusicLoading] = useState(false);
+  const [bulkImportProgress, setBulkImportProgress] = useState<{
+    current: number;
+    total: number;
+    added: number;
+    failed: number;
+  } | null>(null);
 
   // Welcome Config States
   const [welcomeEnabled, setWelcomeEnabled] = useState(false);
@@ -646,6 +652,83 @@ export default function Home() {
     } catch {
       setMusicError("Network error occurred.");
       return false;
+    } finally {
+      setIsMusicLoading(false);
+    }
+  };
+
+  const handleBulkFileImport = async (e: React.ChangeEvent<HTMLInputElement>, playlistName: string, currentCount: number) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !selectedGuildId) return;
+
+    const remaining = 1000 - currentCount;
+    if (remaining <= 0) {
+      setMusicError(`Playlist "${playlistName}" has already reached the 1000-song limit.`);
+      return;
+    }
+
+    setIsMusicLoading(true);
+    setMusicError("");
+    setMusicSuccess("");
+    setBulkImportProgress(null);
+
+    try {
+      const form = new FormData();
+      form.append("file", file);
+
+      const parseRes = await fetch("/api/music", {
+        method: "POST",
+        body: form,
+      });
+      const parseData = await parseRes.json();
+      if (!parseRes.ok || !Array.isArray(parseData.songs)) {
+        setMusicError(parseData.error || "Failed to read songs from file.");
+        return;
+      }
+
+      const songsToImport: string[] = parseData.songs.slice(0, remaining);
+      const batchSize = 10;
+      let totalAdded = 0;
+      let totalFailed = 0;
+
+      setBulkImportProgress({ current: 0, total: songsToImport.length, added: 0, failed: 0 });
+
+      for (let i = 0; i < songsToImport.length; i += batchSize) {
+        const batch = songsToImport.slice(i, i + batchSize);
+        const res = await fetch("/api/music", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            guildId: selectedGuildId,
+            action: "bulk_add_tracks",
+            playlistName,
+            queries: batch,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setMusicError(data.error || "Import stopped due to an error.");
+          break;
+        }
+        if (data.playlists) setMusicPlaylists(data.playlists);
+        totalAdded += data.addedCount || 0;
+        totalFailed += data.failedCount || 0;
+        setBulkImportProgress({
+          current: Math.min(i + batch.length, songsToImport.length),
+          total: songsToImport.length,
+          added: totalAdded,
+          failed: totalFailed,
+        });
+      }
+
+      setMusicSuccess(
+        `Imported ${totalAdded} song(s) in order into "${playlistName}"${
+          totalFailed > 0 ? ` (${totalFailed} could not be matched)` : ""
+        }.`
+      );
+    } catch {
+      setMusicError("Network error occurred while importing file.");
     } finally {
       setIsMusicLoading(false);
     }
@@ -2739,9 +2822,10 @@ export default function Home() {
                                 <div className="flex items-start justify-between gap-3">
                                   <div>
                                     <h4 className="text-base font-bold text-white">{activePl.name}</h4>
-                                    {activePl.description && (
-                                      <p className="text-xs text-zinc-400">{activePl.description}</p>
-                                    )}
+                                    <p className="text-[11px] text-zinc-400">
+                                      {activePl.tracks?.length || 0} / 1000 songs
+                                      {activePl.description ? ` · ${activePl.description}` : ""}
+                                    </p>
                                   </div>
                                   <button
                                     type="button"
@@ -2778,12 +2862,59 @@ export default function Home() {
                                   />
                                   <button
                                     type="submit"
-                                    disabled={isMusicLoading}
+                                    disabled={isMusicLoading || (activePl.tracks?.length || 0) >= 1000}
                                     className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg shrink-0"
                                   >
                                     {isMusicLoading ? "Adding..." : "+ Add Song"}
                                   </button>
                                 </form>
+
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-violet-500/5 border border-violet-500/20">
+                                  <div className="space-y-0.5">
+                                    <p className="text-xs font-semibold text-violet-300">
+                                      Bulk Import from .txt or .docx
+                                    </p>
+                                    <p className="text-[10px] text-zinc-400">
+                                      One song name per line (in order). Supports up to 1,000 songs per playlist.
+                                    </p>
+                                  </div>
+                                  <label className={`shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold text-center transition-colors ${
+                                    isMusicLoading || (activePl.tracks?.length || 0) >= 1000
+                                      ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                                      : "bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/40 text-violet-200 cursor-pointer"
+                                  }`}>
+                                    📄 Upload .txt / .docx
+                                    <input
+                                      type="file"
+                                      accept=".txt,.docx"
+                                      disabled={isMusicLoading || (activePl.tracks?.length || 0) >= 1000}
+                                      onChange={(e) => handleBulkFileImport(e, activePl.name, activePl.tracks?.length || 0)}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </div>
+
+                                {bulkImportProgress && (
+                                  <div className="p-3 rounded-xl bg-black/50 border border-white/10 space-y-1.5">
+                                    <div className="flex items-center justify-between text-[11px] text-zinc-300 font-semibold">
+                                      <span>
+                                        Importing songs in order: {bulkImportProgress.current} / {bulkImportProgress.total}
+                                      </span>
+                                      <span className="text-emerald-400">
+                                        {bulkImportProgress.added} added
+                                        {bulkImportProgress.failed > 0 ? ` · ${bulkImportProgress.failed} skipped` : ""}
+                                      </span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                      <div
+                                        className="h-full bg-violet-500 transition-all duration-300"
+                                        style={{
+                                          width: `${Math.round((bulkImportProgress.current / Math.max(1, bulkImportProgress.total)) * 100)}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                )}
 
                                 <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                                   {!activePl.tracks || activePl.tracks.length === 0 ? (

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDatabase, Guild } from "@ghost-corp/database";
 import { getSession } from "@/lib/auth";
+import mammoth from "mammoth";
+
+const MAX_PLAYLIST_SIZE = 1000;
 
 const MONGO_URI =
   process.env.MONGO_URI ||
@@ -142,11 +145,61 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function parseSongLines(rawText: string): string[] {
+  return rawText
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .trim()
+        // Strip common list prefixes like "1. ", "1) ", "- ", "* "
+        .replace(/^(?:\d+[\.\)]\s*|[-*•]\s+)/, "")
+        .trim()
+    )
+    .filter((line) => line.length > 0);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = getSession();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const contentType = req.headers.get("content-type") || "";
+
+    // Handle .txt / .docx file upload -> extract ordered song list
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file") as File | null;
+      if (!file) {
+        return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+      }
+
+      const fileName = file.name.toLowerCase();
+      const buffer = Buffer.from(await file.arrayBuffer());
+      let rawText = "";
+
+      if (fileName.endsWith(".txt")) {
+        rawText = buffer.toString("utf-8");
+      } else if (fileName.endsWith(".docx")) {
+        const result = await mammoth.extractRawText({ buffer });
+        rawText = result.value || "";
+      } else {
+        return NextResponse.json(
+          { error: "Unsupported file format. Please upload a .txt or .docx file." },
+          { status: 400 }
+        );
+      }
+
+      const songs = parseSongLines(rawText).slice(0, MAX_PLAYLIST_SIZE);
+      if (songs.length === 0) {
+        return NextResponse.json(
+          { error: "No song names found in the uploaded file." },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json({ songs, total: songs.length });
     }
 
     await ensureDatabase();
@@ -206,6 +259,12 @@ export async function POST(req: NextRequest) {
       if (!playlist) {
         return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
       }
+      if ((playlist.tracks?.length || 0) >= MAX_PLAYLIST_SIZE) {
+        return NextResponse.json(
+          { error: `Playlist "${playlist.name}" has reached the maximum limit of ${MAX_PLAYLIST_SIZE} songs.` },
+          { status: 400 }
+        );
+      }
 
       const track = await resolveTrackForPlaylist(query, session.username || "dashboard");
       if (!track) {
@@ -216,6 +275,55 @@ export async function POST(req: NextRequest) {
       dbGuild.musicPlaylists = playlists;
       await dbGuild.save();
       return NextResponse.json({ message: `Added "${track.title}" to ${playlist.name}`, playlists: dbGuild.musicPlaylists });
+    }
+
+    if (action === "bulk_add_tracks") {
+      const playlistName = String(body.playlistName || "").trim();
+      const queries: string[] = Array.isArray(body.queries) ? body.queries : [];
+      if (!playlistName || queries.length === 0) {
+        return NextResponse.json({ error: "Playlist name and song queries are required" }, { status: 400 });
+      }
+
+      const playlist = playlists.find((p) => p.name.toLowerCase() === playlistName.toLowerCase());
+      if (!playlist) {
+        return NextResponse.json({ error: "Playlist not found" }, { status: 404 });
+      }
+
+      const remainingSlots = Math.max(0, MAX_PLAYLIST_SIZE - (playlist.tracks?.length || 0));
+      if (remainingSlots === 0) {
+        return NextResponse.json(
+          { error: `Playlist "${playlist.name}" is already at the ${MAX_PLAYLIST_SIZE}-song limit.` },
+          { status: 400 }
+        );
+      }
+
+      const batch = queries.slice(0, Math.min(20, remainingSlots));
+      const addedBy = session.username || "dashboard";
+
+      // Resolve in parallel while preserving exact array order
+      const resolved = await Promise.all(
+        batch.map((q) => resolveTrackForPlaylist(String(q), addedBy).catch(() => null))
+      );
+
+      let addedCount = 0;
+      let failedCount = 0;
+      for (const track of resolved) {
+        if (track) {
+          playlist.tracks.push(track);
+          addedCount++;
+        } else {
+          failedCount++;
+        }
+      }
+
+      dbGuild.musicPlaylists = playlists;
+      await dbGuild.save();
+      return NextResponse.json({
+        message: `Added ${addedCount} song(s)${failedCount ? ` (${failedCount} not found)` : ""}.`,
+        addedCount,
+        failedCount,
+        playlists: dbGuild.musicPlaylists,
+      });
     }
 
     if (action === "remove_track") {
@@ -299,3 +407,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 });
   }
 }
+

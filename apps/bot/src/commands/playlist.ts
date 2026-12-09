@@ -121,6 +121,13 @@ export const playlistCommand: BotCommand = {
         await interaction.reply({ content: `❌ Playlist **${playlistName}** not found.`, ephemeral: true });
         return;
       }
+      if ((playlist.tracks?.length || 0) >= 1000) {
+        await interaction.reply({
+          content: `⚠️ Playlist **${playlist.name}** has reached the maximum limit of **1000** songs.`,
+          ephemeral: true,
+        });
+        return;
+      }
 
       await interaction.deferReply();
       const resolved = await resolveMusicQuery(songQuery, `<@${interaction.user.id}>`);
@@ -129,7 +136,9 @@ export const playlistCommand: BotCommand = {
         return;
       }
 
-      for (const track of resolved) {
+      const remaining = 1000 - (playlist.tracks?.length || 0);
+      const toAdd = resolved.slice(0, remaining);
+      for (const track of toAdd) {
         playlist.tracks.push({
           title: track.title,
           url: track.url,
@@ -141,9 +150,9 @@ export const playlistCommand: BotCommand = {
       await dbGuild.save();
 
       await interaction.editReply(
-        resolved.length === 1
-          ? `✅ Added **[${resolved[0].title}](${resolved[0].url})** \`(${resolved[0].duration})\` to playlist **${playlist.name}**.`
-          : `✅ Added **${resolved.length}** tracks to playlist **${playlist.name}**.`
+        toAdd.length === 1
+          ? `✅ Added **[${toAdd[0].title}](${toAdd[0].url})** \`(${toAdd[0].duration})\` to playlist **${playlist.name}**.`
+          : `✅ Added **${toAdd.length}** tracks to playlist **${playlist.name}**.`
       );
       return;
     }
@@ -302,3 +311,4 @@ export const playlistCommand: BotCommand = {
 };
 
 export default playlistCommand;
+
