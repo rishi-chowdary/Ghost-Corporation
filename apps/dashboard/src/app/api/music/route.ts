@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDatabase, Guild } from "@ghost-corp/database";
 import { getSession } from "@/lib/auth";
 import mammoth from "mammoth";
+import fs from "fs";
+import path from "path";
 
 const MAX_PLAYLIST_SIZE = 1000;
 
@@ -347,7 +349,7 @@ export async function POST(req: NextRequest) {
       const title = String(body.title || "🎵 Server Music & Playlists").trim();
       const description = String(
         body.description ||
-          "Join a voice channel and use the slash commands below to play any song or listen to our server playlists!"
+          "Stream high-quality audio in any voice channel by song name, link, or curated server playlist."
       ).trim();
 
       if (!channelId) {
@@ -359,37 +361,104 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Discord Token not configured" }, { status: 500 });
       }
 
-      const playlistSummary =
-        playlists.length > 0
-          ? playlists.map((p) => `• **${p.name}** (${p.tracks?.length || 0} songs)`).join("\n")
-          : "*No playlists created yet.*";
+      const totalTracks = playlists.reduce((acc, p) => acc + (p.tracks?.length || 0), 0);
 
-      const discordRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bot ${token}`,
-          "Content-Type": "application/json",
+      const highlightedPlaylists =
+        playlists.length > 0
+          ? playlists
+              .slice(0, 10)
+              .map((p, idx) => {
+                const count = p.tracks?.length || 0;
+                const preview =
+                  count > 0
+                    ? p.tracks
+                        .slice(0, 2)
+                        .map((t: any) => t.title)
+                        .join(" • ")
+                    : "Empty playlist";
+                return (
+                  `### ${idx + 1}. 💿 ${p.name} \`[${count} songs]\`\n` +
+                  (p.description ? `> *${p.description}*\n` : "") +
+                  `> 🎵 *${preview}${count > 2 ? ` +${count - 2} more` : ""}*\n` +
+                  `> ▶️ \`/playlist play ${p.name}\``
+                );
+              })
+              .join("\n\n")
+          : "> *No server playlists created yet. Admins can create them on the web dashboard or with `/playlist create`.*";
+
+      const publicDir = path.join(process.cwd(), "public");
+      const discPath = path.join(publicDir, "music-disc.png");
+      const bannerPath = path.join(publicDir, "music-banner.png");
+      const hasDisc = fs.existsSync(discPath);
+      const hasBanner = fs.existsSync(bannerPath);
+
+      const embedObj: any = {
+        author: {
+          name: "GHOST CORPORATION  •  AUDIO LOUNGE",
+          ...(hasDisc ? { icon_url: "attachment://music-disc.png" } : {}),
         },
-        body: JSON.stringify({
-          embeds: [
-            {
-              title,
-              description,
-              color: 0x8b5cf6,
-              fields: [
-                {
-                  name: "🎧 Play Music",
-                  value: "`/play <song name or link>`\n`/pause` • `/skip` • `/stop` • `/queue` • `/nowplaying`",
-                },
-                {
-                  name: "💿 Server Playlists (Everyone Can Listen)",
-                  value: `${playlistSummary}\n\nUse \`/playlist play <name>\` or \`/playlist view <name>\``,
-                },
-              ],
-            },
-          ],
-        }),
-      });
+        title,
+        description:
+          `${description}\n\n` +
+          `**📊 Library:** \`${playlists.length} Playlist(s)\` • \`${totalTracks} Total Song(s)\`\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+          `## ✨ Featured Server Playlists\n` +
+          highlightedPlaylists.slice(0, 3200),
+        color: 0x8b5cf6,
+        fields: [
+          {
+            name: "🎶 Play Any Song",
+            value: "`/play <song name or link>`\nSearch by name, YouTube, SoundCloud, or audio URL.",
+            inline: true,
+          },
+          {
+            name: "🎛️ Player Controls",
+            value: "`/pause` • `/skip` • `/stop`\n`/queue` • `/nowplaying`",
+            inline: true,
+          },
+          {
+            name: "📂 Listen to Playlists",
+            value: "`/playlist list` • `/playlist view <name>`\n`/playlist play <name> [shuffle]`",
+            inline: false,
+          },
+        ],
+        ...(hasDisc ? { thumbnail: { url: "attachment://music-disc.png" } } : {}),
+        ...(hasBanner ? { image: { url: "attachment://music-banner.png" } } : {}),
+        footer: {
+          text: "GHOST CORP AUDIO  •  Join a voice channel & run /play or /playlist play",
+          ...(hasDisc ? { icon_url: "attachment://music-disc.png" } : {}),
+        },
+        timestamp: new Date().toISOString(),
+      };
+
+      let discordRes: Response;
+      if (hasDisc || hasBanner) {
+        const form = new FormData();
+        form.append("payload_json", JSON.stringify({ embeds: [embedObj] }));
+        let fileIdx = 0;
+        if (hasDisc) {
+          const discBuf = fs.readFileSync(discPath);
+          form.append(`files[${fileIdx++}]`, new Blob([new Uint8Array(discBuf)], { type: "image/png" }), "music-disc.png");
+        }
+        if (hasBanner) {
+          const bannerBuf = fs.readFileSync(bannerPath);
+          form.append(`files[${fileIdx++}]`, new Blob([new Uint8Array(bannerBuf)], { type: "image/png" }), "music-banner.png");
+        }
+        discordRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+          method: "POST",
+          headers: { Authorization: `Bot ${token}` },
+          body: form,
+        });
+      } else {
+        discordRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bot ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ embeds: [embedObj] }),
+        });
+      }
 
       if (!discordRes.ok) {
         const err = await discordRes.json().catch(() => ({}));
