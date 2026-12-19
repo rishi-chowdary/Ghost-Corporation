@@ -636,6 +636,23 @@ async function handleMusicButton(interaction: any): Promise<void> {
   const guildId = interaction.guildId;
   if (!guildId) return;
 
+  const dbGuild = await Guild.findOne({ guildId }).lean();
+  const verifiedRoleId: string | undefined = (dbGuild as any)?.verificationConfig?.roleId;
+  if (verifiedRoleId) {
+    const member = interaction.member as GuildMember | null;
+    const isAdmin = !!member?.permissions?.has(PermissionFlagsBits.Administrator);
+    const isVerified = !!member?.roles?.cache?.has(verifiedRoleId);
+    const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
+    const isWhitelisted = commandWhitelist.includes(interaction.user.id);
+    if (!isVerified && !isAdmin && !isWhitelisted) {
+      await interaction.reply({
+        content: `🚫 **Verification Required** — Only members with the <@&${verifiedRoleId}> role can use music controls.`,
+        ephemeral: true,
+      });
+      return;
+    }
+  }
+
   const id = interaction.customId;
   if (id === "music_pause") {
     const res = togglePause(guildId);
@@ -742,13 +759,43 @@ export async function handleInteraction(interaction: Interaction) {
       `Executing command /${interaction.commandName}`
     );
 
-    // ── Command Access Whitelist ──────────────────────────────────────────
-    // If the guild has a command whitelist configured, only those users may
-    // run slash commands. When the list is empty, everyone can use commands.
+    // ── Command Access Whitelist & Verified Music Access ──────────────────
+    // Music commands (excluding admin-only /playlist create|add|remove|delete)
+    // can be used by any verified member (using verificationConfig.roleId).
     if (interaction.guildId) {
       const dbGuild = await Guild.findOne({ guildId: interaction.guildId }).lean();
       const commandWhitelist: string[] = (dbGuild as any)?.commandWhitelistedUsers ?? [];
-      if (commandWhitelist.length > 0 && !commandWhitelist.includes(interaction.user.id)) {
+      const verifiedRoleId: string | undefined = (dbGuild as any)?.verificationConfig?.roleId;
+      const member = interaction.member as GuildMember | null;
+      const isAdmin = !!member?.permissions?.has(PermissionFlagsBits.Administrator);
+      const isVerified = !!verifiedRoleId && !!member?.roles?.cache?.has(verifiedRoleId);
+      const isWhitelisted = commandWhitelist.includes(interaction.user.id);
+
+      const isMusicCommand = ["play", "skip", "stop", "pause", "queue", "nowplaying", "playlist"].includes(
+        interaction.commandName
+      );
+      const subCommand = interaction.options.getSubcommand(false);
+      const isAdminPlaylistSub =
+        interaction.commandName === "playlist" &&
+        ["create", "add", "remove", "delete"].includes(subCommand || "");
+
+      if (isMusicCommand && !isAdminPlaylistSub) {
+        const allowed = verifiedRoleId
+          ? isVerified || isAdmin || isWhitelisted
+          : commandWhitelist.length === 0 || isWhitelisted || isAdmin;
+
+        if (!allowed) {
+          const msg = verifiedRoleId
+            ? `🚫 **Verification Required** — Only members with the <@&${verifiedRoleId}> role can use music commands.`
+            : "🚫 **Access Denied** — You are not authorised to use bot commands in this server.";
+          if (interaction.replied || interaction.deferred) {
+            await interaction.followUp({ content: msg, ephemeral: true });
+          } else {
+            await interaction.reply({ content: msg, ephemeral: true });
+          }
+          return;
+        }
+      } else if (commandWhitelist.length > 0 && !isWhitelisted) {
         const msg =
           "🚫 **Access Denied** — You are not authorised to use bot commands in this server.\n" +
           "Contact a server administrator to request access.";
