@@ -18,3 +18,4 @@ export const skipCommand: BotCommand = {
 };
 
 export default skipCommand;
+

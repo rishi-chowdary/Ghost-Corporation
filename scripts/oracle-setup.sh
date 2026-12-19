@@ -30,3 +30,4 @@ echo "Next steps:"
 echo "  1. Create your .env file in this folder (copy from .env.example and fill in your keys)"
 echo "  2. Start the bot with: pm2 start ecosystem.config.js"
 echo "  3. Enable auto-start on reboot: pm2 save && pm2 startup"
+

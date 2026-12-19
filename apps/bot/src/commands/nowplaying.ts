@@ -35,3 +35,4 @@ export const nowPlayingCommand: BotCommand = {
 };
 
 export default nowPlayingCommand;
+

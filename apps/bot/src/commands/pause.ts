@@ -22,3 +22,4 @@ export const pauseCommand: BotCommand = {
 };
 
 export default pauseCommand;
+
