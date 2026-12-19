@@ -16,6 +16,7 @@ import { pauseCommand } from "../commands/pause";
 import { queueCommand } from "../commands/queue";
 import { nowPlayingCommand } from "../commands/nowplaying";
 import { playlistCommand } from "../commands/playlist";
+import { playlistPlayCommand } from "../commands/playlistplay";
 import dotenv from "dotenv";
 import path from "path";
 
@@ -51,6 +52,7 @@ const commands = [
   queueCommand.data.toJSON(),
   nowPlayingCommand.data.toJSON(),
   playlistCommand.data.toJSON(),
+  playlistPlayCommand.data.toJSON(),
 ];
 
 

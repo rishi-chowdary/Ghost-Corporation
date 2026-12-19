@@ -14,6 +14,7 @@ import {
 import { logger } from "@ghost-corp/shared";
 import { Guild } from "@ghost-corp/database";
 import { GhostClient } from "../client";
+import { playGuildPlaylistByIndex } from "../commands/playlistplay";
 import {
   buildMusicControlRow,
   cleanupGuildMusic,
@@ -731,6 +732,13 @@ export async function handleInteraction(interaction: Interaction) {
       await handleMusicButton(interaction).catch((err) => {
         logger.error({ err }, "Failed handling music button click");
       });
+    } else if (interaction.customId.startsWith("playlist_play_btn:")) {
+      const parts = interaction.customId.split(":");
+      const shuffle = parts[1] === "1";
+      const idx = parseInt(parts[2] || "0", 10);
+      await playGuildPlaylistByIndex(interaction, idx, shuffle).catch((err) => {
+        logger.error({ err }, "Failed handling playlist play button click");
+      });
     }
     return;
   }
@@ -771,7 +779,7 @@ export async function handleInteraction(interaction: Interaction) {
       const isVerified = !!verifiedRoleId && !!member?.roles?.cache?.has(verifiedRoleId);
       const isWhitelisted = commandWhitelist.includes(interaction.user.id);
 
-      const isMusicCommand = ["play", "skip", "stop", "pause", "queue", "nowplaying", "playlist"].includes(
+      const isMusicCommand = ["play", "skip", "stop", "pause", "queue", "nowplaying", "playlist", "playlistplay"].includes(
         interaction.commandName
       );
       const subCommand = interaction.options.getSubcommand(false);

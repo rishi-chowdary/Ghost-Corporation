@@ -8,6 +8,7 @@ import {
 import { Guild } from "@ghost-corp/database";
 import { BotCommand } from "../client";
 import { enqueueTracks, MusicTrack, resolveMusicQuery } from "../services/musicService";
+import { sendPlaylistButtonsMenu } from "./playlistplay";
 
 function isAdminMember(interaction: ChatInputCommandInteraction): boolean {
   const member = interaction.member as GuildMember | null;
@@ -62,7 +63,7 @@ export const playlistCommand: BotCommand = {
       sub
         .setName("play")
         .setDescription("Listen to a server playlist in your voice channel")
-        .addStringOption((o) => o.setName("playlist").setDescription("Playlist name").setRequired(true))
+        .addStringOption((o) => o.setName("playlist").setDescription("Playlist name (leave blank to pick from buttons)").setRequired(false))
         .addBooleanOption((o) => o.setName("shuffle").setDescription("Shuffle the playlist before playing"))
     ),
 
@@ -255,6 +256,14 @@ export const playlistCommand: BotCommand = {
     }
 
     if (sub === "play") {
+      const playlistName = interaction.options.getString("playlist")?.trim();
+      const shouldShuffle = interaction.options.getBoolean("shuffle") ?? false;
+
+      if (!playlistName) {
+        await sendPlaylistButtonsMenu(interaction, playlists, shouldShuffle);
+        return;
+      }
+
       const member = interaction.member as GuildMember;
       const voiceChannel = member.voice?.channel;
       if (!voiceChannel) {
@@ -265,8 +274,6 @@ export const playlistCommand: BotCommand = {
         return;
       }
 
-      const playlistName = interaction.options.getString("playlist", true).trim();
-      const shouldShuffle = interaction.options.getBoolean("shuffle") ?? false;
       const playlist = playlists.find((p) => p.name.toLowerCase() === playlistName.toLowerCase());
 
       if (!playlist) {

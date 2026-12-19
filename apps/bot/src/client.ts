@@ -34,6 +34,7 @@ import { pauseCommand } from "./commands/pause";
 import { queueCommand } from "./commands/queue";
 import { nowPlayingCommand } from "./commands/nowplaying";
 import { playlistCommand } from "./commands/playlist";
+import { playlistPlayCommand } from "./commands/playlistplay";
 
 export interface BotCommand {
   data: {
@@ -165,6 +166,7 @@ export class GhostClient extends Client {
       queueCommand,
       nowPlayingCommand,
       playlistCommand,
+      playlistPlayCommand,
     ];
 
 
